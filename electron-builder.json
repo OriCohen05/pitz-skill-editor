@@ -5,10 +5,22 @@
   "directories": {
     "output": "release"
   },
-  "files": ["package.json", "src/**/*", "logos/**/*", "!**/*.map", "!**/*.d.ts", "!**/*.d.mts"],
+  "files": [
+    "package.json",
+    "src/**/*",
+    "logos/**/*",
+    "!**/*.map",
+    "!**/*.d.ts",
+    "!**/*.d.mts",
+    "!node_modules/@types",
+    "!node_modules/@types/**"
+  ],
   "asar": true,
   "npmRebuild": false,
-  "electronLanguages": ["he", "en-US"],
+  "electronLanguages": [
+    "he",
+    "en-US"
+  ],
   "electronFuses": {
     "runAsNode": false,
     "enableNodeOptionsEnvironmentVariable": false,
@@ -21,7 +33,9 @@
     "target": [
       {
         "target": "portable",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       }
     ],
     "icon": "build/icon.ico",
@@ -30,10 +44,8 @@
   "portable": {
     "artifactName": "pitzuach-skill-editor.exe",
     "requestExecutionLevel": "user",
-    "unpackDirName": "pitzuach-skill-editor-1.0.0"
+    "unpackDirName": false
   },
   "publish": null,
-  "nsis": {
-    "packElevateHelper": false
-  }
+  "afterPack": "build/after-pack.cjs"
 }

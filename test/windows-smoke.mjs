@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { access, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -46,6 +46,32 @@ const saved = await readFile(join(root, 'smoke-skill', 'SKILL.md'), 'utf8');
 assert.match(saved, /name: smoke-skill[\s\S]*# שלום/);
 assert.equal(await page.locator('#checks-title').textContent(), 'המבנה תקין');
 await page.screenshot({ path: 'release/windows.png' });
+
+const second = spawn(executable, [], { stdio: 'inherit' });
+const secondExit = await Promise.race([
+  new Promise((done) => second.on('exit', done)),
+  delay(60000, 'timeout'),
+]);
+assert.equal(secondExit, 0);
+assert.equal(exitCode, undefined);
+await page.locator('#tab-files').click();
+await page.locator('#file-list').getByRole('button', { name: 'guide.md' }).click();
+await page.locator('#file-text').waitFor();
+
+const connections = execFileSync(
+  'powershell',
+  [
+    '-NoProfile',
+    '-Command',
+    '$ids = (Get-Process pitzuach-skill-editor).Id; Get-NetTCPConnection | Where-Object { $ids -contains $_.OwningProcess -and $_.State -ne \'Bound\' } | ForEach-Object { "$($_.RemoteAddress) $($_.State)" }',
+  ],
+  { encoding: 'utf8' },
+)
+  .split(/\r?\n/)
+  .filter(Boolean);
+console.log('connections:', connections);
+assert.ok(connections.length > 0);
+assert.ok(connections.every((line) => /^(127\.0\.0\.1|0\.0\.0\.0|::1?) /.test(line)));
 
 await page.locator('#remove').click();
 await dialog.getByRole('button', { name: 'מחיקה', exact: true }).click();
