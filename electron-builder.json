@@ -44,7 +44,8 @@
   "portable": {
     "artifactName": "pitzuach-skill-editor.exe",
     "requestExecutionLevel": "user",
-    "unpackDirName": false
+    "unpackDirName": false,
+    "splashImage": "build/splash.bmp"
   },
   "publish": null,
   "afterPack": "build/after-pack.cjs"
