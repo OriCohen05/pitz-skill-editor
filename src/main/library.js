@@ -88,7 +88,7 @@ function assertSegment(segment) {
     /[. ]$/.test(segment) ||
     /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(segment)
   ) {
-    throw new LibraryError('BAD_NAME', `שם לא חוקי: ${segment || '(ריק)'}`);
+    throw new LibraryError('BAD_NAME', `Invalid name: ${segment || '(empty)'}`);
   }
 }
 
@@ -128,7 +128,7 @@ async function walk(folder) {
     children.sort((a, b) => a.name.localeCompare(b.name, 'en'));
     for (const child of children) {
       if (entries.length >= MaxFiles) {
-        throw new LibraryError('TOO_MANY', `יש בתיקייה יותר מ-${MaxFiles} קבצים`);
+        throw new LibraryError('TOO_MANY', `The folder has more than ${MaxFiles} files`);
       }
       const path = `${prefix}${child.name}`;
       if (child.isDirectory()) {
@@ -153,7 +153,7 @@ export class Library {
 
   async open() {
     const info = await stat(this.root);
-    if (!info.isDirectory()) throw new LibraryError('ENOTDIR', 'הנתיב הזה הוא לא תיקייה');
+    if (!info.isDirectory()) throw new LibraryError('ENOTDIR', 'This path is not a folder');
     this.realRoot = await realpath(this.root);
     return this;
   }
@@ -170,15 +170,16 @@ export class Library {
         segment.includes('\\') ||
         segment.includes('\0')
       ) {
-        throw new LibraryError('OUTSIDE', 'הנתיב מחוץ לספרייה');
+        throw new LibraryError('OUTSIDE', 'The path is outside the library');
       }
     });
     const target = resolve(this.root, ...segments);
-    if (!isInside(this.root, target)) throw new LibraryError('OUTSIDE', 'הנתיב מחוץ לספרייה');
+    if (!isInside(this.root, target))
+      throw new LibraryError('OUTSIDE', 'The path is outside the library');
     let ancestor = target;
     while (!(await exists(ancestor))) ancestor = dirname(ancestor);
     if (!isInside(this.realRoot, await realpath(ancestor))) {
-      throw new LibraryError('OUTSIDE', 'הנתיב מחוץ לספרייה');
+      throw new LibraryError('OUTSIDE', 'The path is outside the library');
     }
     return target;
   }
@@ -248,12 +249,12 @@ export class Library {
   async read(id) {
     const folder = await this.locate(id);
     const fileName = await this.findSkillFile(folder);
-    if (!fileName) throw new LibraryError('ENOENT', 'אין בתיקייה קובץ SKILL.md');
+    if (!fileName) throw new LibraryError('ENOENT', 'The folder has no SKILL.md file');
     const file = await this.readText(id, fileName);
     if (file.kind !== 'text') {
       throw new LibraryError(
         'NOT_TEXT',
-        'קובץ ה-SKILL.md גדול מדי או לא בקידוד UTF-8, ולכן לא נפתח',
+        'SKILL.md is too large or is not UTF-8, so it was not opened',
       );
     }
     return {
@@ -301,7 +302,7 @@ export class Library {
     const problem = getNameProblem(name) ?? getDescriptionProblem(description);
     if (problem) throw new LibraryError('BAD_NAME', problem);
     const template = Templates.find((item) => item.id === templateId);
-    if (!template) throw new LibraryError('BAD_TEMPLATE', 'התבנית לא נמצאה');
+    if (!template) throw new LibraryError('BAD_TEMPLATE', 'Template not found');
     const folder = await this.claimFolder(parent, name);
     const contents = {
       [SkillFileName]: buildSkill({ name, description, body: template.body }),
@@ -320,7 +321,7 @@ export class Library {
     if (await this.findSkillFile(await this.locate(parent))) {
       throw new LibraryError(
         'NESTED',
-        'אי אפשר ליצור skill בתוך skill אחר. צריך לפתוח את תיקיית האב',
+        'A skill cannot be created inside another skill. Open the parent folder',
       );
     }
     const folder = await this.locate(parent, name);
@@ -328,7 +329,7 @@ export class Library {
       await mkdir(folder);
     } catch (error) {
       if (error.code === 'EEXIST') {
-        throw new LibraryError('EEXIST', `כבר קיימת תיקייה בשם ${name}`);
+        throw new LibraryError('EEXIST', `A folder named ${name} already exists`);
       }
       throw error;
     }
@@ -337,7 +338,7 @@ export class Library {
 
   assertNotRoot(id) {
     if (id === RootId) {
-      throw new LibraryError('ROOT', 'ה-skill הזה הוא התיקייה שפתחת. צריך לפתוח את תיקיית האב');
+      throw new LibraryError('ROOT', 'This skill is the folder you opened. Open its parent folder');
     }
   }
 
@@ -371,7 +372,7 @@ export class Library {
     const target = join(dirname(source), name);
     const isCaseChange = basename(source).toLowerCase() === name.toLowerCase();
     if (!isCaseChange && (await exists(target))) {
-      throw new LibraryError('EEXIST', `כבר קיימת תיקייה בשם ${name}`);
+      throw new LibraryError('EEXIST', `A folder named ${name} already exists`);
     }
     await rename(source, target);
     return toPosix(relative(this.root, target));
@@ -385,7 +386,8 @@ export class Library {
   async createFile(id, path) {
     path.split('/').forEach(assertSegment);
     const target = await this.locate(id, path);
-    if (await exists(target)) throw new LibraryError('EEXIST', `כבר קיים קובץ בשם ${path}`);
+    if (await exists(target))
+      throw new LibraryError('EEXIST', `A file named ${path} already exists`);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, '', { flag: 'wx' });
   }
@@ -395,7 +397,7 @@ export class Library {
     const names = sources.map((source) => basename(source));
     for (const name of names) {
       if (await exists(join(target, name))) {
-        throw new LibraryError('EEXIST', `כבר קיים קובץ בשם ${name}`);
+        throw new LibraryError('EEXIST', `A file named ${name} already exists`);
       }
     }
     await mkdir(target, { recursive: true });
@@ -408,7 +410,10 @@ export class Library {
   async removeFile(id, path) {
     const folder = await this.locate(id);
     if (path === '' || path === (await this.findSkillFile(folder))) {
-      throw new LibraryError('PROTECTED', 'אי אפשר למחוק את SKILL.md. אפשר למחוק את ה-skill כולו');
+      throw new LibraryError(
+        'PROTECTED',
+        'SKILL.md cannot be deleted on its own. Delete the whole skill instead',
+      );
     }
     await this.trash(await this.locate(id, path));
   }
@@ -418,7 +423,8 @@ export class Library {
     const folderName = this.folderNameOf(id);
     const entries = await walk(folder);
     const total = entries.reduce((sum, entry) => sum + entry.size, 0);
-    if (total > MaxExportBytes) throw new LibraryError('TOO_LARGE', 'ה-skill גדול מ-500MB');
+    if (total > MaxExportBytes)
+      throw new LibraryError('TOO_LARGE', 'The skill is larger than 500 MB');
     const contents = {};
     for (const entry of entries) {
       const path = `${folderName}/${entry.path}`;

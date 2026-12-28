@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="he" dir="rtl" data-theme="original">
+<html lang="en" dir="ltr" data-theme="original" data-direction="auto">
   <head>
     <meta charset="utf-8" />
-    <title>פיצוח – עורך Skills</title>
+    <title>Pitzuach – Skill Editor</title>
     <link rel="stylesheet" href="/ui/themes.css" />
     <link rel="stylesheet" href="/ui/styles.css" />
     <script type="importmap">{"imports":{"yaml":"/vendor/yaml/index.js","marked":"/vendor/marked/marked.esm.js","dompurify":"/vendor/dompurify/purify.es.mjs"}}</script>
@@ -12,32 +12,34 @@
     <header class="topbar">
       <img class="logo" data-logo src="/logos/pitzuach_original.png" alt="" />
       <div class="brand">
-        <h1>פיצוח</h1>
-        <p>עורך Skills</p>
+        <h1>Pitzuach</h1>
+        <p>Skill Editor</p>
       </div>
       <div class="root">
         <bdi id="root-path" class="path" dir="ltr"></bdi>
-        <button id="refresh" class="button" type="button" hidden>רענון</button>
-        <button id="themes" class="button" type="button">ערכת צבעים</button>
-        <button id="open-library" class="button" type="button">פתיחת תיקייה</button>
+        <button id="refresh" class="button" type="button" hidden>Refresh</button>
+        <button id="themes" class="button" type="button">Theme</button>
+        <button id="info" class="button" type="button">Info</button>
+        <button id="open-library" class="button" type="button">Open folder</button>
       </div>
     </header>
 
     <main class="layout">
-      <nav class="library" aria-label="ספריית skills">
+      <nav class="library" aria-label="Skill library">
         <div class="library-tools">
-          <input id="search" type="search" placeholder="חיפוש לפי שם או תיאור" aria-label="חיפוש skills" />
-          <button id="new-skill" class="button primary" type="button">skill חדש</button>
+          <input id="search" type="search" placeholder="Search name or description" aria-label="Search skills" />
+          <button id="new-skill" class="button primary" type="button">New skill</button>
         </div>
         <p id="library-count" class="muted" aria-live="polite"></p>
         <ul id="skill-list" class="skill-list"></ul>
+        <p class="credit">Created by Ori Cohen · Built on Electron</p>
       </nav>
 
       <section id="welcome" class="welcome">
         <img data-logo src="/logos/pitzuach_original.png" alt="" />
-        <h2 id="welcome-title">פותחים תיקייה ומתחילים</h2>
-        <p id="welcome-text">בוחרים תיקייה, וכל ה-skills שבה יופיעו כאן.</p>
-        <button id="welcome-action" class="button primary" type="button">פתיחת תיקייה</button>
+        <h2 id="welcome-title">Open a folder to get started</h2>
+        <p id="welcome-text">Choose a folder and every skill in it will appear here.</p>
+        <button id="welcome-action" class="button primary" type="button">Open folder</button>
       </section>
 
       <section id="workspace" class="workspace" hidden>
@@ -45,30 +47,38 @@
           <h2><bdi id="skill-title" dir="ltr"></bdi></h2>
           <span id="dirty" class="dirty" aria-live="polite"></span>
           <div class="actions">
-            <button id="duplicate" class="button" type="button">שכפול</button>
-            <button id="export" class="button" type="button">ייצוא ל-zip</button>
-            <button id="remove" class="button danger" type="button">מחיקה</button>
-            <button id="save" class="button primary" type="button" title="Ctrl+S">שמירה</button>
+            <button id="duplicate" class="button" type="button">Duplicate</button>
+            <button id="export" class="button" type="button">Export zip</button>
+            <button id="remove" class="button danger" type="button">Delete</button>
+            <button id="save" class="button primary" type="button" title="Ctrl+S">Save</button>
           </div>
         </div>
-        <div class="tabs" role="tablist" aria-label="תצוגות">
-          <button id="tab-edit" role="tab" type="button" data-tab="edit" aria-controls="panel-edit">עריכה</button>
-          <button id="tab-source" role="tab" type="button" data-tab="source" aria-controls="panel-source">קובץ מלא</button>
-          <button id="tab-files" role="tab" type="button" data-tab="files" aria-controls="panel-files">קבצים</button>
+        <div class="view-bar">
+          <div class="tabs" role="tablist" aria-label="Views">
+          <button id="tab-edit" role="tab" type="button" data-tab="edit" aria-controls="panel-edit">Edit</button>
+          <button id="tab-source" role="tab" type="button" data-tab="source" aria-controls="panel-source">Full file</button>
+          <button id="tab-files" role="tab" type="button" data-tab="files" aria-controls="panel-files">Files</button>
+          </div>
+          <div id="direction" class="direction" role="group" aria-label="Text direction">
+            <span>Text direction</span>
+            <button type="button" data-direction="auto" title="Each line follows its own language">Auto</button>
+            <button type="button" data-direction="rtl" title="Every line is right-to-left">RTL</button>
+            <button type="button" data-direction="ltr" title="Every line is left-to-right">LTR</button>
+          </div>
         </div>
 
         <div id="panel-edit" class="panel" role="tabpanel" aria-labelledby="tab-edit">
           <p id="locked" class="notice" hidden>
-            ה-frontmatter לא תקין, ולכן הטופס נעול. אפשר לתקן אותו בלשונית "קובץ מלא".
+            The frontmatter is invalid, so the form is locked. Fix it in the "Full file" tab.
           </p>
           <div class="fields">
             <label class="field">
-              <span>שם <code>name</code></span>
+              <span>Name <code>name</code></span>
               <input id="field-name" dir="ltr" autocomplete="off" />
               <small id="name-note" class="note"></small>
             </label>
             <label class="field">
-              <span>תיאור <code>description</code></span>
+              <span>Description <code>description</code></span>
               <textarea id="field-description" class="prose" rows="3"></textarea>
               <small id="description-note" class="note"></small>
             </label>
@@ -76,47 +86,47 @@
           <div class="split">
             <div class="pane">
               <div class="pane-bar">
-                <label for="body">הוראות</label>
-                <div id="format-bar" class="format-bar" role="toolbar" aria-label="עיצוב טקסט">
-                  <button type="button" data-format="heading">כותרת</button>
-                  <button type="button" data-format="bold">מודגש</button>
-                  <button type="button" data-format="list">רשימה</button>
-                  <button type="button" data-format="code">קוד</button>
-                  <button type="button" data-format="link">קישור</button>
+                <label for="body">Instructions</label>
+                <div id="format-bar" class="format-bar" role="toolbar" aria-label="Text formatting">
+                  <button type="button" data-format="heading">Heading</button>
+                  <button type="button" data-format="bold">Bold</button>
+                  <button type="button" data-format="list">List</button>
+                  <button type="button" data-format="code">Code</button>
+                  <button type="button" data-format="link">Link</button>
                 </div>
               </div>
               <textarea id="body" class="editor"></textarea>
             </div>
             <div class="pane">
-              <div class="pane-bar"><span>תצוגה חיה</span></div>
+              <div class="pane-bar"><span>Live preview</span></div>
               <article id="preview" class="preview"></article>
             </div>
           </div>
         </div>
 
         <div id="panel-source" class="panel" role="tabpanel" aria-labelledby="tab-source" hidden>
-          <textarea id="source" class="editor full" dir="ltr" aria-label="SKILL.md"></textarea>
+          <textarea id="source" class="editor full" aria-label="SKILL.md"></textarea>
         </div>
 
         <div id="panel-files" class="panel files" role="tabpanel" aria-labelledby="tab-files" hidden>
           <div class="file-side">
             <div class="file-tools">
-              <button id="file-new" class="button" type="button">קובץ חדש</button>
-              <button id="file-import" class="button" type="button">הוספה מהמחשב</button>
+              <button id="file-new" class="button" type="button">New file</button>
+              <button id="file-import" class="button" type="button">Add from computer</button>
             </div>
             <ul id="file-list" class="file-list" dir="ltr"></ul>
           </div>
           <div class="file-main">
             <div id="file-bar" class="pane-bar" hidden>
               <bdi id="file-title" dir="ltr"></bdi>
-              <button id="file-remove" class="button danger" type="button">מחיקת קובץ</button>
+              <button id="file-remove" class="button danger" type="button">Delete file</button>
             </div>
-            <textarea id="file-text" class="editor full" dir="ltr" aria-label="תוכן הקובץ" hidden></textarea>
-            <p id="file-message" class="empty">בוחרים קובץ מהרשימה.</p>
+            <textarea id="file-text" class="editor full" aria-label="File contents" hidden></textarea>
+            <p id="file-message" class="empty">Select a file from the list.</p>
           </div>
         </div>
 
-        <section class="checks" aria-label="בדיקת מבנה">
+        <section class="checks" aria-label="Structure check">
           <h3 id="checks-title"></h3>
           <ul id="checks-list"></ul>
         </section>

@@ -90,22 +90,22 @@ export function buildSkill({ name, description, body }) {
 }
 
 export function getNameProblem(name) {
-  if (name === undefined || name === null || name === '') return 'חסר שם (name)';
-  if (typeof name !== 'string') return 'השם (name) חייב להיות טקסט';
-  if (name.length > NameMaxLength) return `השם ארוך מ-${NameMaxLength} תווים`;
+  if (name === undefined || name === null || name === '') return 'Name is missing';
+  if (typeof name !== 'string') return 'Name must be text';
+  if (name.length > NameMaxLength) return `Name is longer than ${NameMaxLength} characters`;
   if (!NamePattern.test(name)) {
-    return 'בשם מותר להשתמש רק באותיות אנגליות קטנות, ספרות ומקף בודד בין מילים';
+    return 'Use only lowercase English letters, digits and single hyphens between words';
   }
-  if (ReservedDeviceName.test(name)) return 'השם שמור ל-Windows ולא יכול לשמש כתיקייה';
+  if (ReservedDeviceName.test(name)) return 'Windows reserves this name, so it cannot be a folder';
   return null;
 }
 
 export function getDescriptionProblem(description) {
-  if (description === undefined || description === null) return 'חסר תיאור (description)';
-  if (typeof description !== 'string') return 'התיאור (description) חייב להיות טקסט';
-  if (description.trim() === '') return 'חסר תיאור (description)';
+  if (description === undefined || description === null) return 'Description is missing';
+  if (typeof description !== 'string') return 'Description must be text';
+  if (description.trim() === '') return 'Description is missing';
   if (description.length > DescriptionMaxLength) {
-    return `התיאור ארוך מ-${DescriptionMaxLength} תווים`;
+    return `Description is longer than ${DescriptionMaxLength} characters`;
   }
   return null;
 }
@@ -152,13 +152,13 @@ export function validateSkill({ raw, folderName, fileName = SkillFileName, files
   const skill = readSkill(raw);
 
   if (skill.status === 'missing') {
-    add('error', 'frontmatter', 'אין frontmatter: הקובץ צריך להתחיל בשורה ---');
+    add('error', 'frontmatter', 'No frontmatter: the file must start with a --- line');
   } else if (skill.status === 'unclosed') {
-    add('error', 'frontmatter', 'ה-frontmatter לא נסגר: חסרה שורת --- אחרי השדות');
+    add('error', 'frontmatter', 'Frontmatter is not closed: add a --- line after the fields');
   } else if (skill.status === 'not-map') {
-    add('error', 'frontmatter', 'ה-frontmatter צריך להכיל שדות בצורה key: value');
+    add('error', 'frontmatter', 'Frontmatter must contain key: value fields');
   } else if (skill.status === 'invalid') {
-    add('error', 'frontmatter', `YAML לא תקין בשורה ${skill.line}`, skill.detail);
+    add('error', 'frontmatter', `Invalid YAML on line ${skill.line}`, skill.detail);
   } else {
     const { name, description, compatibility, metadata, license } = skill.fields;
     const nameProblem = getNameProblem(name);
@@ -166,43 +166,51 @@ export function validateSkill({ raw, folderName, fileName = SkillFileName, files
     if (nameProblem) add('error', 'name', nameProblem);
     if (descriptionProblem) add('error', 'description', descriptionProblem);
     if (!nameProblem && folderName !== undefined && name !== folderName) {
-      add('error', 'folder', `השם שונה משם התיקייה (${folderName})`);
+      add('error', 'folder', `Name does not match the folder name (${folderName})`);
     }
     if (compatibility !== undefined) {
       if (typeof compatibility !== 'string' || compatibility.trim() === '') {
-        add('error', 'compatibility', 'השדה compatibility חייב להיות טקסט לא ריק');
+        add('error', 'compatibility', 'compatibility must be non-empty text');
       } else if (compatibility.length > CompatibilityMaxLength) {
-        add('error', 'compatibility', `השדה compatibility ארוך מ-${CompatibilityMaxLength} תווים`);
+        add(
+          'error',
+          'compatibility',
+          `compatibility is longer than ${CompatibilityMaxLength} characters`,
+        );
       }
     }
     if (license !== undefined && typeof license !== 'string') {
-      add('error', 'license', 'השדה license חייב להיות טקסט');
+      add('error', 'license', 'license must be text');
     }
     if (
       metadata !== undefined &&
       (metadata === null || typeof metadata !== 'object' || Array.isArray(metadata))
     ) {
-      add('error', 'metadata', 'השדה metadata חייב להכיל שדות בצורה key: value');
+      add('error', 'metadata', 'metadata must contain key: value fields');
     }
   }
 
   if (fileName !== SkillFileName) {
-    add('warning', 'file', `שם הקובץ צריך להיות ${SkillFileName}, ולא ${fileName}`);
+    add('warning', 'file', `The file must be named ${SkillFileName}, not ${fileName}`);
   }
   if (skill.status !== 'unclosed') {
     if (skill.body.trim() === '') {
-      add('warning', 'body', 'אין הוראות בגוף הקובץ');
+      add('warning', 'body', 'The file has no instructions');
     } else if (skill.body.split('\n').length > BodyMaxLines) {
-      add('warning', 'body', `יותר מ-${BodyMaxLines} שורות: כדאי להעביר פרטים לקבצים נלווים`);
+      add(
+        'warning',
+        'body',
+        `More than ${BodyMaxLines} lines: consider moving details to separate files`,
+      );
     }
     const placeholders = skill.body.split(PlaceholderMark).length - 1;
     if (placeholders > 0) {
-      add('warning', 'body', `נשארו מקומות להשלמה מהתבנית: ${placeholders}`);
+      add('warning', 'body', `Template placeholders left to fill in: ${placeholders}`);
     }
     if (files) {
       const known = new Set(files);
       for (const link of getLocalLinks(skill.body)) {
-        if (!known.has(link)) add('warning', 'link', `קישור לקובץ שלא קיים: ${link}`);
+        if (!known.has(link)) add('warning', 'link', `Link to a missing file: ${link}`);
       }
     }
   }

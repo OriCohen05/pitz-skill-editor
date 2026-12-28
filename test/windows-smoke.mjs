@@ -36,15 +36,15 @@ await page.locator('#new-skill').click();
 await dialog.locator('input[dir=ltr]').fill('smoke-skill');
 await dialog.locator('textarea').fill('בדיקת הפעלה');
 await dialog.getByText('עם קבצים נלווים').click();
-await dialog.getByRole('button', { name: 'יצירה', exact: true }).click();
-await toast('ה-skill נוצר');
+await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+await toast('Skill created');
 await page.locator('#body').fill('# שלום\n\nטקסט **מודגש**\n');
 await page.locator('#preview strong').waitFor();
 await page.keyboard.press('Control+s');
-await toast('נשמר');
+await toast('Saved');
 const saved = await readFile(join(root, 'smoke-skill', 'SKILL.md'), 'utf8');
 assert.match(saved, /name: smoke-skill[\s\S]*# שלום/);
-assert.equal(await page.locator('#checks-title').textContent(), 'המבנה תקין');
+assert.equal(await page.locator('#checks-title').textContent(), 'Structure is valid');
 await page.screenshot({ path: 'release/windows.png' });
 
 const second = spawn(executable, [], { stdio: 'inherit' });
@@ -74,8 +74,8 @@ assert.ok(connections.length > 0);
 assert.ok(connections.every((line) => /^(127\.0\.0\.1|0\.0\.0\.0|::1?) /.test(line)));
 
 await page.locator('#remove').click();
-await dialog.getByRole('button', { name: 'מחיקה', exact: true }).click();
-await toast('סל המיחזור');
+await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+await toast('Recycle Bin');
 await assert.rejects(access(join(root, 'smoke-skill')));
 
 await page.evaluate(() => window.editor.closeWindow()).catch(() => undefined);

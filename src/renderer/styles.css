@@ -12,7 +12,7 @@
   --ok: #2f6b3c;
   --radius: 6px;
   --ui: 'Segoe UI', 'Noto Sans Hebrew', Arial, sans-serif;
-  --mono: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --mono: 'Cascadia Mono', Consolas, 'Segoe UI', 'Courier New', monospace;
 }
 
 * {
@@ -190,6 +190,16 @@ textarea {
   unicode-bidi: plaintext;
 }
 
+[data-direction='rtl'] :is(.prose, .editor) {
+  direction: rtl;
+  unicode-bidi: normal;
+}
+
+[data-direction='ltr'] :is(.prose, .editor) {
+  direction: ltr;
+  unicode-bidi: normal;
+}
+
 .skill-list,
 .file-list,
 .checks ul {
@@ -229,7 +239,7 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-align: right;
+  text-align: left;
   font-weight: 600;
 }
 
@@ -241,7 +251,7 @@ textarea {
   -webkit-line-clamp: 2;
   color: var(--muted);
   font-size: 13px;
-  text-align: right;
+  text-align: left;
 }
 
 .status {
@@ -309,11 +319,73 @@ textarea {
   margin-inline-start: auto;
 }
 
+.view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 16px;
+  border-block-end: 1px solid var(--line);
+}
+
 .tabs {
   display: flex;
   gap: 4px;
-  padding-inline: 16px;
-  border-block-end: 1px solid var(--line);
+}
+
+.direction {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.direction span {
+  margin-inline-end: 6px;
+}
+
+.direction button {
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+}
+
+.direction button:hover {
+  background: var(--tint);
+}
+
+.direction button[aria-pressed='true'] {
+  border-color: var(--brand-strong);
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.info-logo {
+  justify-self: center;
+  width: 110px;
+}
+
+.info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.info dt {
+  color: var(--muted);
+}
+
+.info dd {
+  margin: 0;
+}
+
+.credit {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .tabs button {
@@ -494,6 +566,10 @@ h3.ok {
 
 .preview table {
   border-collapse: collapse;
+}
+
+.preview table[dir='rtl'] {
+  margin-left: auto;
 }
 
 .preview th,

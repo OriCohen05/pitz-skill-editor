@@ -11,7 +11,16 @@ const SanitizeOptions = {
   RETURN_DOM_FRAGMENT: true,
 };
 
-export function renderPreview(target, body, skillId) {
+function detectDirection(node, fallback) {
+  const copy = node.cloneNode(true);
+  for (const code of copy.querySelectorAll('pre,code')) code.remove();
+  const rtl = copy.textContent.match(/[\u0590-\u08ff]/g)?.length ?? 0;
+  const ltr = copy.textContent.match(/[a-z\u00c0-\u024f]/gi)?.length ?? 0;
+  if (rtl === ltr) return fallback;
+  return rtl > ltr ? 'rtl' : 'ltr';
+}
+
+export function renderPreview(target, body, skillId, direction) {
   const fragment = DOMPurify.sanitize(marked.parse(body, { gfm: true }), SanitizeOptions);
   for (const image of fragment.querySelectorAll('img')) {
     const source = image.getAttribute('src') ?? '';
@@ -20,13 +29,20 @@ export function renderPreview(target, body, skillId) {
       image.src = `/asset/${encodeURIComponent(skillId)}/${encodeURIComponent(path)}`;
     } else if (!source.startsWith('data:image/')) {
       image.replaceWith(
-        element('span', { className: 'blocked', textContent: `תמונה חיצונית לא נטענת: ${source}` }),
+        element('span', {
+          className: 'blocked',
+          textContent: `External image not loaded: ${source}`,
+        }),
       );
     }
   }
   for (const input of fragment.querySelectorAll('input')) input.disabled = true;
-  for (const block of fragment.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,blockquote,th,td')) {
-    block.dir = 'auto';
+  const isAuto = direction === 'auto';
+  const page = isAuto
+    ? detectDirection(element('div', {}, fragment.cloneNode(true)), 'ltr')
+    : direction;
+  for (const block of fragment.children) {
+    block.dir = isAuto ? detectDirection(block, page) : direction;
   }
   for (const code of fragment.querySelectorAll('pre,code')) code.dir = 'ltr';
   target.replaceChildren(fragment);

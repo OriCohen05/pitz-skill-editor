@@ -63,10 +63,10 @@ test('opens a folder and lists its skills', async () => {
   await shot('1-welcome');
   await page.locator('#welcome-action').click();
   await page.locator('.skill-item').waitFor();
-  assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
+  assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
   assert.match(
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle()),
-    /פיצוח/,
+    /Pitzuach/,
   );
 });
 
@@ -80,22 +80,22 @@ test('locks the form for broken frontmatter and recovers', async () => {
   await page.locator('#tab-edit').click();
   assert.equal(await page.locator('#field-description').inputValue(), 'תוקן');
   await page.keyboard.press('Control+s');
-  await toast('נשמר');
-  assert.equal(await page.locator('#checks-title').textContent(), 'המבנה תקין');
+  await toast('Saved');
+  assert.equal(await page.locator('#checks-title').textContent(), 'Structure is valid');
 });
 
 test('creates from a template, edits, previews and saves', async () => {
-  await click('skill חדש');
+  await click('New skill');
   const dialog = page.locator('#dialog');
   await dialog.locator('input[dir=ltr]').fill('Bad Name');
-  await dialogClick('יצירה');
+  await dialogClick('Create');
   assert.notEqual(await dialog.locator('.note.error').textContent(), '');
   await dialog.locator('input[dir=ltr]').fill('my-skill');
   await dialog.locator('textarea').fill('בודק מסמכים. להשתמש כשמבקשים סקירה');
   await dialog.getByText('עם קבצים נלווים').click();
   await shot('3-new');
-  await dialogClick('יצירה');
-  await toast('ה-skill נוצר');
+  await dialogClick('Create');
+  await toast('Skill created');
   const text =
     '# בדיקה\n\nטקסט **מודגש** עם `npm test`\n\n<script>window.hacked=1</script><img src="https://example.com/x.png" onerror="window.hacked=1">\n\n```\nconst a = 1;\n```\n\n[חסר](references/missing.md)\n';
   await page.locator('#body').fill(text);
@@ -104,8 +104,8 @@ test('creates from a template, edits, previews and saves', async () => {
   assert.equal(await page.evaluate(() => window.hacked), undefined);
   await page.locator('#checks-list', { hasText: 'references/missing.md' }).waitFor();
   await shot('4-edit');
-  await click('שמירה');
-  await toast('נשמר');
+  await click('Save');
+  await toast('Saved');
   const saved = await readFile(join(root, 'my-skill/SKILL.md'), 'utf8');
   assert.ok(saved.startsWith('---\nname: my-skill\n') && saved.endsWith(text));
 });
@@ -113,17 +113,17 @@ test('creates from a template, edits, previews and saves', async () => {
 test('switches and remembers themes', async () => {
   const html = page.locator('html');
   assert.equal(await html.getAttribute('data-theme'), 'original');
-  await click('ערכת צבעים');
+  await click('Theme');
   assert.equal(await page.locator('.theme-card').count(), 8);
   await shot('7-themes');
   for (const [label, id] of [
-    ['קובלט', 'cobalt'],
-    ['ליאל מוד', 'dusty-pink'],
+    ['Cobalt', 'cobalt'],
+    ['Liel Mode', 'dusty-pink'],
   ]) {
     await page.locator('.theme-card', { hasText: label }).click();
     assert.equal(await html.getAttribute('data-theme'), id);
   }
-  await dialogClick('סגירה');
+  await dialogClick('Close');
   await shot('8-liel');
   assert.match(await page.locator('.topbar .logo').getAttribute('src'), /dusty-pink/);
   const settings = JSON.parse(await readFile(join(work, 'profile/settings.json'), 'utf8'));
@@ -135,6 +135,35 @@ test('switches and remembers themes', async () => {
   assert.match(served, /data-theme="dusty-pink"/);
 });
 
+test('handles mixed Hebrew and English text', async () => {
+  const body = page.locator('#body');
+  const original = await body.inputValue();
+  const directions = () =>
+    page.locator('#preview').evaluate((node) => [...node.children].map((child) => child.dir));
+  await body.fill('Skill לניתוח מסמכים\n\nEnglish only.\n\n- `npm test` מריץ בדיקות\n- Second');
+  await page.locator('#preview li').first().waitFor();
+  assert.deepEqual(await directions(), ['rtl', 'ltr', 'rtl']);
+  assert.equal(await body.evaluate((node) => getComputedStyle(node).unicodeBidi), 'plaintext');
+  await click('RTL');
+  assert.deepEqual(await directions(), ['rtl', 'rtl', 'rtl']);
+  assert.equal(await body.evaluate((node) => getComputedStyle(node).direction), 'rtl');
+  await shot('9-rtl');
+  await click('LTR');
+  assert.equal(await body.evaluate((node) => getComputedStyle(node).direction), 'ltr');
+  const settings = JSON.parse(await readFile(join(work, 'profile/settings.json'), 'utf8'));
+  assert.equal(settings.direction, 'ltr');
+  await click('Auto');
+  await body.fill(original);
+  assert.equal(
+    await page.locator('.credit').textContent(),
+    'Created by Ori Cohen · Built on Electron',
+  );
+  await click('Info');
+  assert.match(await page.locator('.info').textContent(), /Ori Cohen.*1\.1\.0.*Electron 45/);
+  await shot('10-info');
+  await dialogClick('Close');
+});
+
 test('formats the selection and keeps undo', async () => {
   const body = page.locator('#body');
   const original = await body.inputValue();
@@ -142,7 +171,7 @@ test('formats the selection and keeps undo', async () => {
     node.focus();
     node.setSelectionRange(2, 7);
   });
-  await click('מודגש');
+  await click('Bold');
   assert.match(await body.inputValue(), /^# \*\*בדיקה\*\*/);
   await body.press('Control+z');
   assert.equal(await body.inputValue(), original);
@@ -150,10 +179,10 @@ test('formats the selection and keeps undo', async () => {
 
 test('renames the folder to match the name', async () => {
   await page.locator('#field-name').fill('renamed-skill');
-  await click('שינוי שם התיקייה בהתאם');
-  await toast('שם התיקייה עודכן');
+  await click('Rename folder to match');
+  await toast('Folder renamed');
   await page.keyboard.press('Control+s');
-  await toast('נשמר');
+  await toast('Saved');
   await access(join(root, 'renamed-skill/SKILL.md'));
 });
 
@@ -162,12 +191,12 @@ test('edits and imports companion files, then exports', async () => {
   await page.locator('#file-list').getByRole('button', { name: 'guide.md' }).click();
   await page.locator('#file-text').fill('# מדריך חדש\n');
   await shot('5-files');
-  await click('הוספה מהמחשב');
-  await toast('נוסף קובץ אחד');
+  await click('Add from computer');
+  await toast('1 file added');
   assert.equal(await page.locator('#file-text').inputValue(), '# מדריך חדש\n');
-  await click('ייצוא ל-zip');
-  await dialogClick('שמירה');
-  await toast('קובץ ה-zip נשמר');
+  await click('Export zip');
+  await dialogClick('Save');
+  await toast('Zip exported');
   const contents = unzipSync(new Uint8Array(await readFile(join(work, 'out.zip'))));
   assert.equal(
     Buffer.from(contents['renamed-skill/references/guide.md']).toString(),
@@ -180,28 +209,28 @@ test('warns about unsaved changes and outside changes', async () => {
   await page.locator('#tab-edit').click();
   await page.locator('#body').fill('הגרסה שלי');
   await page.locator('.skill-item', { hasText: 'broken-skill' }).click();
-  await dialogClick('ביטול');
+  await dialogClick('Cancel');
   assert.equal(await page.locator('#body').inputValue(), 'הגרסה שלי');
   await writeFile(join(root, 'renamed-skill/SKILL.md'), 'outside');
-  await click('שמירה');
-  await dialogClick('לדרוס ולשמור');
-  await toast('נשמר');
+  await click('Save');
+  await dialogClick('Overwrite');
+  await toast('Saved');
   assert.match(await readFile(join(root, 'renamed-skill/SKILL.md'), 'utf8'), /הגרסה שלי/);
 });
 
 test('duplicates, searches and removes only after approval', async () => {
-  await click('שכפול');
-  await dialogClick('שכפול');
-  await toast('נוצר עותק');
+  await click('Duplicate');
+  await dialogClick('Duplicate');
+  await toast('Copy created');
   await page.locator('#search').fill('copy');
   assert.equal(await page.locator('.skill-item').count(), 1);
-  await click('מחיקה');
+  await click('Delete');
   await shot('6-delete');
-  await dialogClick('ביטול');
+  await dialogClick('Cancel');
   await access(join(root, 'renamed-skill-copy'));
-  await click('מחיקה');
-  await dialogClick('מחיקה');
-  await toast('סל המיחזור');
+  await click('Delete');
+  await dialogClick('Delete');
+  await toast('Recycle Bin');
   await assert.rejects(access(join(root, 'renamed-skill-copy')));
 });
 
@@ -222,10 +251,10 @@ test('blocks the network and asks before closing with changes', async () => {
   await page.locator('.skill-item', { hasText: 'broken-skill' }).click();
   await page.locator('#body').fill('לא נשמר');
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
-  await dialogClick('ביטול');
+  await dialogClick('Cancel');
   assert.equal(await page.locator('#body').inputValue(), 'לא נשמר');
-  await click('שמירה');
-  await toast('נשמר');
+  await click('Save');
+  await toast('Saved');
   assert.deepEqual(
     errors.filter((error) => !error.startsWith('Executing inline event handler')),
     [],

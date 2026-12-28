@@ -1,7 +1,7 @@
 {
   "appId": "com.pitzuach.skill-editor",
   "productName": "pitzuach-skill-editor",
-  "copyright": "Pitzuach",
+  "copyright": "Created by Ori Cohen",
   "directories": {
     "output": "release"
   },

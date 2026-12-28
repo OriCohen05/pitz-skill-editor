@@ -3,20 +3,20 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 import { Library, LibraryError } from './library.js';
-import { resolveTheme } from '../shared/themes.js';
+import { resolveDirection, resolveTheme } from '../shared/themes.js';
 import { AppOrigin, createHandler, Scheme } from './protocol.js';
 
-const Title = 'פיצוח – עורך Skills';
+const Title = 'Pitzuach – Skill Editor';
 const SystemErrors = {
-  ENOENT: 'הקובץ או התיקייה כבר לא קיימים',
-  ENOTDIR: 'הנתיב הזה הוא לא תיקייה',
-  EACCES: 'אין הרשאה לקובץ או לתיקייה',
-  EPERM: 'הקובץ נעול או שאין הרשאה לשנות אותו',
-  EBUSY: 'הקובץ פתוח בתוכנה אחרת',
-  EROFS: 'התיקייה פתוחה לקריאה בלבד',
-  ENOSPC: 'אין מספיק מקום בדיסק',
-  EEXIST: 'כבר קיים קובץ או תיקייה בשם הזה',
-  ENAMETOOLONG: 'הנתיב ארוך מדי',
+  ENOENT: 'The file or folder no longer exists',
+  ENOTDIR: 'This path is not a folder',
+  EACCES: 'No permission to access the file or folder',
+  EPERM: 'The file is locked, or you have no permission to change it',
+  EBUSY: 'The file is open in another program',
+  EROFS: 'The folder is read-only',
+  ENOSPC: 'Not enough disk space',
+  EEXIST: 'A file or folder with this name already exists',
+  ENAMETOOLONG: 'The path is too long',
 };
 const settingsPath = () => join(app.getPath('userData'), 'settings.json');
 
@@ -63,7 +63,7 @@ async function trash(path) {
     await shell.trashItem(path);
   } catch (error) {
     console.error(error);
-    throw new LibraryError('TRASH', 'לא הצלחתי להעביר לסל המיחזור, ולכן לא נמחק כלום');
+    throw new LibraryError('TRASH', 'Could not move to the Recycle Bin, so nothing was deleted');
   }
 }
 
@@ -80,14 +80,14 @@ function getThemeIcon({ logo }) {
 }
 
 function requireLibrary() {
-  if (!library) throw new LibraryError('NO_LIBRARY', 'צריך לפתוח תיקייה קודם');
+  if (!library) throw new LibraryError('NO_LIBRARY', 'Open a folder first');
   return library;
 }
 
 function handle(channel, handler) {
   ipcMain.handle(channel, async (event, ...args) => {
     if (!event.senderFrame?.url.startsWith(`${AppOrigin}/ui/`)) {
-      return { ok: false, code: 'DENIED', message: 'הבקשה נחסמה' };
+      return { ok: false, code: 'DENIED', message: 'The request was blocked' };
     }
     try {
       return { ok: true, value: await handler(...args) };
@@ -96,7 +96,7 @@ function handle(channel, handler) {
       const message =
         error instanceof LibraryError
           ? error.message
-          : (SystemErrors[error.code] ?? 'הפעולה נכשלה');
+          : (SystemErrors[error.code] ?? 'Something went wrong');
       return { ok: false, code: error.code ?? 'UNKNOWN', message };
     }
   });
@@ -115,7 +115,7 @@ function registerHandlers() {
   });
   handle('library:choose', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
-      title: 'פתיחת תיקיית skills',
+      title: 'Open a skills folder',
       defaultPath: library?.root,
       properties: ['openDirectory', 'createDirectory'],
     });
@@ -130,7 +130,7 @@ function registerHandlers() {
   handle('skill:export', async (id) => {
     const source = requireLibrary();
     const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
-      title: 'ייצוא ל-zip',
+      title: 'Export zip',
       defaultPath: `${source.folderNameOf(id)}.zip`,
       filters: [{ name: 'ZIP', extensions: ['zip'] }],
     });
@@ -148,16 +148,23 @@ function registerHandlers() {
   handle('file:import', async (id, folder) => {
     const target = requireLibrary();
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
-      title: 'הוספת קבצים',
+      title: 'Add files',
       properties: ['openFile', 'multiSelections'],
     });
     return canceled ? 0 : target.importFiles(id, folder, filePaths);
   });
+  handle('app:info', () => ({
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    chromium: process.versions.chrome,
+    node: process.versions.node,
+  }));
   handle('theme:set', async (id) => {
     const theme = resolveTheme(id);
     mainWindow.setIcon(getThemeIcon(theme));
     await saveSettings({ theme: theme.id });
   });
+  handle('direction:set', (direction) => saveSettings({ direction: resolveDirection(direction) }));
   handle('window:dirty', (dirty) => {
     isDirty = Boolean(dirty);
   });
@@ -205,18 +212,18 @@ function createWindow() {
   webContents.on('render-process-gone', (_event, { reason }) => {
     if (reason === 'clean-exit') return;
     canClose = true;
-    dialog.showErrorBox(Title, 'החלון קרס. צריך להפעיל את התוכנה מחדש.');
+    dialog.showErrorBox(Title, 'The window crashed. Please start the app again.');
     app.quit();
   });
   webContents.on('context-menu', (_event, { isEditable, editFlags, selectionText }) => {
     if (!isEditable && !selectionText) return;
     Menu.buildFromTemplate([
-      { label: 'ביטול פעולה', role: 'undo', visible: isEditable, enabled: editFlags.canUndo },
+      { label: 'Undo', role: 'undo', visible: isEditable, enabled: editFlags.canUndo },
       { type: 'separator', visible: isEditable },
-      { label: 'גזירה', role: 'cut', visible: isEditable, enabled: editFlags.canCut },
-      { label: 'העתקה', role: 'copy', enabled: editFlags.canCopy },
-      { label: 'הדבקה', role: 'paste', visible: isEditable, enabled: editFlags.canPaste },
-      { label: 'בחירת הכול', role: 'selectAll' },
+      { label: 'Cut', role: 'cut', visible: isEditable, enabled: editFlags.canCut },
+      { label: 'Copy', role: 'copy', enabled: editFlags.canCopy },
+      { label: 'Paste', role: 'paste', visible: isEditable, enabled: editFlags.canPaste },
+      { label: 'Select all', role: 'selectAll' },
     ]).popup({ window: mainWindow });
   });
   mainWindow.once('ready-to-show', () => mainWindow.show());
@@ -247,6 +254,7 @@ if (app.requestSingleInstanceLock()) {
       Scheme,
       createHandler({
         getLibrary: () => library,
+        getDirection: () => resolveDirection(settings.direction),
         getTheme: () => resolveTheme(settings.theme),
       }),
     );
