@@ -1,0 +1,240 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
+import { Library, LibraryError } from './library.js';
+import { AppOrigin, createHandler, Scheme } from './protocol.js';
+
+const Title = 'פיצוח – עורך Skills';
+const SystemErrors = {
+  ENOENT: 'הקובץ או התיקייה כבר לא קיימים',
+  ENOTDIR: 'הנתיב הזה הוא לא תיקייה',
+  EACCES: 'אין הרשאה לקובץ או לתיקייה',
+  EPERM: 'הקובץ נעול או שאין הרשאה לשנות אותו',
+  EBUSY: 'הקובץ פתוח בתוכנה אחרת',
+  EROFS: 'התיקייה פתוחה לקריאה בלבד',
+  ENOSPC: 'אין מספיק מקום בדיסק',
+  EEXIST: 'כבר קיים קובץ או תיקייה בשם הזה',
+  ENAMETOOLONG: 'הנתיב ארוך מדי',
+};
+const settingsPath = () => join(app.getPath('userData'), 'settings.json');
+
+let mainWindow = null;
+let library = null;
+let isDirty = false;
+let canClose = false;
+
+app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('disable-component-update');
+app.commandLine.appendSwitch('disable-domain-reliability');
+app.commandLine.appendSwitch('disable-sync');
+app.commandLine.appendSwitch('no-pings');
+app.commandLine.appendSwitch('no-proxy-server');
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND');
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: Scheme, privileges: { standard: true, secure: true } },
+]);
+
+async function readSettings() {
+  try {
+    return JSON.parse(await readFile(settingsPath(), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+async function saveSettings(settings) {
+  try {
+    await mkdir(dirname(settingsPath()), { recursive: true });
+    await writeFile(settingsPath(), JSON.stringify(settings), 'utf8');
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+async function trash(path) {
+  try {
+    await shell.trashItem(path);
+  } catch (error) {
+    console.error(error);
+    throw new LibraryError('TRASH', 'לא הצלחתי להעביר לסל המיחזור, ולכן לא נמחק כלום');
+  }
+}
+
+async function openLibrary(root) {
+  library = await new Library(root, { trash }).open();
+  const listing = await library.list();
+  await saveSettings({ lastRoot: root });
+  mainWindow.setTitle(`${listing.rootName} – ${Title}`);
+  return listing;
+}
+
+function requireLibrary() {
+  if (!library) throw new LibraryError('NO_LIBRARY', 'צריך לפתוח תיקייה קודם');
+  return library;
+}
+
+function handle(channel, handler) {
+  ipcMain.handle(channel, async (event, ...args) => {
+    if (!event.senderFrame?.url.startsWith(`${AppOrigin}/ui/`)) {
+      return { ok: false, code: 'DENIED', message: 'הבקשה נחסמה' };
+    }
+    try {
+      return { ok: true, value: await handler(...args) };
+    } catch (error) {
+      if (!(error instanceof LibraryError)) console.error(error);
+      const message =
+        error instanceof LibraryError
+          ? error.message
+          : (SystemErrors[error.code] ?? 'הפעולה נכשלה');
+      return { ok: false, code: error.code ?? 'UNKNOWN', message };
+    }
+  });
+}
+
+function registerHandlers() {
+  handle('library:restore', async () => {
+    const { lastRoot } = await readSettings();
+    if (typeof lastRoot !== 'string') return null;
+    try {
+      return await openLibrary(lastRoot);
+    } catch {
+      library = null;
+      return null;
+    }
+  });
+  handle('library:choose', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      title: 'פתיחת תיקיית skills',
+      defaultPath: library?.root,
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    return canceled ? null : openLibrary(filePaths[0]);
+  });
+  handle('library:list', () => requireLibrary().list());
+  handle('skill:read', (id) => requireLibrary().read(id));
+  handle('skill:create', (options) => requireLibrary().create(options));
+  handle('skill:duplicate', (id, name) => requireLibrary().duplicate(id, name));
+  handle('skill:rename', (id, name) => requireLibrary().renameFolder(id, name));
+  handle('skill:remove', (id) => requireLibrary().remove(id));
+  handle('skill:export', async (id) => {
+    const source = requireLibrary();
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'ייצוא ל-zip',
+      defaultPath: `${source.folderNameOf(id)}.zip`,
+      filters: [{ name: 'ZIP', extensions: ['zip'] }],
+    });
+    if (canceled) return null;
+    await source.exportZip(id, filePath);
+    return filePath;
+  });
+  handle('file:list', (id) => requireLibrary().files(id));
+  handle('file:read', (id, path) => requireLibrary().readText(id, path));
+  handle('file:write', (id, path, text, version) =>
+    requireLibrary().writeText(id, path, text, version),
+  );
+  handle('file:create', (id, path) => requireLibrary().createFile(id, path));
+  handle('file:remove', (id, path) => requireLibrary().removeFile(id, path));
+  handle('file:import', async (id, folder) => {
+    const target = requireLibrary();
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      title: 'הוספת קבצים',
+      properties: ['openFile', 'multiSelections'],
+    });
+    return canceled ? 0 : target.importFiles(id, folder, filePaths);
+  });
+  handle('window:dirty', (dirty) => {
+    isDirty = Boolean(dirty);
+  });
+  handle('window:close', () => {
+    canClose = true;
+    mainWindow.close();
+  });
+}
+
+function lockDownSession() {
+  const current = session.defaultSession;
+  current.setSpellCheckerEnabled(false);
+  current.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  current.setPermissionCheckHandler(() => false);
+  current.on('will-download', (event) => event.preventDefault());
+  current.webRequest.onBeforeRequest(({ url }, callback) => {
+    callback({ cancel: !url.startsWith(`${AppOrigin}/`) && !url.startsWith('data:image/') });
+  });
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 960,
+    minHeight: 600,
+    show: false,
+    title: Title,
+    icon: fileURLToPath(new URL('../../logos/icon.png', import.meta.url)),
+    backgroundColor: '#fbf6f1',
+    webPreferences: {
+      preload: fileURLToPath(new URL('../preload/preload.cjs', import.meta.url)),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webviewTag: false,
+      spellcheck: false,
+      devTools: !app.isPackaged,
+    },
+  });
+  const { webContents } = mainWindow;
+  webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  webContents.on('will-navigate', (event) => event.preventDefault());
+  webContents.on('page-title-updated', (event) => event.preventDefault());
+  webContents.on('render-process-gone', (_event, { reason }) => {
+    if (reason === 'clean-exit') return;
+    canClose = true;
+    dialog.showErrorBox(Title, 'החלון קרס. צריך להפעיל את התוכנה מחדש.');
+    app.quit();
+  });
+  webContents.on('context-menu', (_event, { isEditable, editFlags, selectionText }) => {
+    if (!isEditable && !selectionText) return;
+    Menu.buildFromTemplate([
+      { label: 'ביטול פעולה', role: 'undo', visible: isEditable, enabled: editFlags.canUndo },
+      { type: 'separator', visible: isEditable },
+      { label: 'גזירה', role: 'cut', visible: isEditable, enabled: editFlags.canCut },
+      { label: 'העתקה', role: 'copy', enabled: editFlags.canCopy },
+      { label: 'הדבקה', role: 'paste', visible: isEditable, enabled: editFlags.canPaste },
+      { label: 'בחירת הכול', role: 'selectAll' },
+    ]).popup({ window: mainWindow });
+  });
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.on('close', (event) => {
+    if (canClose || !isDirty) return;
+    event.preventDefault();
+    webContents.send('window:close-requested');
+  });
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+  mainWindow.loadURL(`${AppOrigin}/ui/index.html`);
+}
+
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+  app.on('window-all-closed', () => app.quit());
+  app.whenReady().then(() => {
+    app.setAppUserModelId('com.pitzuach.skill-editor');
+    Menu.setApplicationMenu(null);
+    lockDownSession();
+    protocol.handle(
+      Scheme,
+      createHandler(() => library),
+    );
+    registerHandlers();
+    createWindow();
+  });
+} else {
+  app.quit();
+}

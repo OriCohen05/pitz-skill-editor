@@ -1,0 +1,39 @@
+{
+  "appId": "com.pitzuach.skill-editor",
+  "productName": "pitzuach-skill-editor",
+  "copyright": "Pitzuach",
+  "directories": {
+    "output": "release"
+  },
+  "files": ["package.json", "src/**/*", "logos/**/*", "!**/*.map", "!**/*.d.ts", "!**/*.d.mts"],
+  "asar": true,
+  "npmRebuild": false,
+  "electronLanguages": ["he", "en-US"],
+  "electronFuses": {
+    "runAsNode": false,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableNodeCliInspectArguments": false,
+    "enableCookieEncryption": false,
+    "onlyLoadAppFromAsar": true,
+    "enableEmbeddedAsarIntegrityValidation": true
+  },
+  "win": {
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "build/icon.ico",
+    "requestedExecutionLevel": "asInvoker"
+  },
+  "portable": {
+    "artifactName": "pitzuach-skill-editor.exe",
+    "requestExecutionLevel": "user",
+    "unpackDirName": "pitzuach-skill-editor-1.0.0"
+  },
+  "publish": null,
+  "nsis": {
+    "packElevateHelper": false
+  }
+}

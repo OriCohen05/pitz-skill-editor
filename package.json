@@ -1,0 +1,28 @@
+{
+  "name": "pitzuach-skill-editor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline SKILL.md editor",
+  "author": "Pitzuach",
+  "type": "module",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/unit.test.mjs",
+    "test:e2e": "node --test test/e2e.test.mjs",
+    "dist": "electron-builder --config electron-builder.json --win portable --x64 --publish never",
+    "format": "bunx oxfmt@0.59.0 src test package.json electron-builder.json",
+    "lint": "bunx oxlint@1.74.0 src test"
+  },
+  "dependencies": {
+    "dompurify": "3.5.2",
+    "fflate": "0.8.4",
+    "marked": "18.4.4",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.63.0"
+  }
+}

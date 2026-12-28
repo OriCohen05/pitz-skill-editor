@@ -1,0 +1,53 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run test
+      - run: bun run dist
+      - run: sha256sum release/pitzuach-skill-editor.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pitzuach-skill-editor
+          path: release/pitzuach-skill-editor.exe
+          compression-level: 0
+          if-no-files-found: error
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: pitzuach-skill-editor
+          path: release
+      - run: bun run test
+      - name: Rename from txt and run
+        shell: pwsh
+        run: |
+          Rename-Item release/pitzuach-skill-editor.exe pitzuach-skill-editor.txt
+          Rename-Item release/pitzuach-skill-editor.txt pitzuach-skill-editor.exe
+          Get-FileHash release/pitzuach-skill-editor.exe -Algorithm SHA256 | Format-List
+          node test/windows-smoke.mjs release/pitzuach-skill-editor.exe
+        timeout-minutes: 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screenshot
+          path: release/windows.png
+          if-no-files-found: ignore
