@@ -3,11 +3,14 @@ import {
   getDescriptionProblem,
   getNameProblem,
   NameMaxLength,
+  isExternalLink,
+  isMarkdownPath,
+  joinPath,
   normalizeRelativePath,
   readSkill,
+  resolveLink,
   setSkillBody,
   setSkillField,
-  toLocalPath,
   validateSkill,
 } from '../shared/skill-format.js';
 import { Templates } from '../shared/templates.js';
@@ -17,6 +20,7 @@ import { byId, confirmDialog, element, openDialog, promptDialog, showToast } fro
 import { renderPreview } from './preview.js';
 
 const PreviewDelay = 120;
+const MaxResults = 500;
 const FormatActions = {
   heading: (text) => `## ${text || 'כותרת'}`,
   bold: (text) => `**${text || 'טקסט'}**`,
@@ -29,7 +33,7 @@ const FormatActions = {
   link: (text) => `[${text || 'טקסט'}](references/file.md)`,
 };
 
-const state = { library: null, skill: null, file: null, tab: 'edit' };
+const state = { library: null, skill: null, file: null, tab: 'edit', expanded: new Set() };
 const staticTexts = collectStaticTexts();
 let previewTimer;
 let isBusy = false;
@@ -57,6 +61,7 @@ function action(handler) {
   };
 }
 
+const getOwner = () => state.skill?.id ?? '.';
 const isSkillDirty = () => state.skill !== null && state.skill.raw !== state.skill.savedRaw;
 const isFileDirty = () => state.file?.kind === 'text' && state.file.text !== state.file.savedText;
 const isDirty = () => isSkillDirty() || isFileDirty();
@@ -76,83 +81,180 @@ function renderLibrary() {
   byId('new-skill').disabled = !library;
   byId('search').disabled = !library;
   const query = byId('search').value.trim().toLowerCase();
+  const matches = (text) => text.toLowerCase().includes(query);
   const all = library?.skills ?? [];
-  const visible = all.filter((skill) =>
-    [skill.name, skill.folderName, skill.description].some((text) =>
-      text.toLowerCase().includes(query),
+  const skills = all.filter((skill) =>
+    [skill.name, skill.folderName, skill.description].some(matches),
+  );
+  byId('library').hidden = !library;
+  byId('library-count').textContent = query
+    ? t('Skills: {count} of {total}', { count: skills.length, total: all.length })
+    : t('Skills: {count}', { count: all.length });
+  byId('skill-list').replaceChildren(
+    ...(skills.length > 0 ? skills.map(renderSkillItem) : [renderEmpty()]),
+  );
+  renderTree(query);
+}
+
+function renderEmpty() {
+  return element('li', { className: 'empty', textContent: t('No results') });
+}
+
+function renderTree(query) {
+  const { library } = state;
+  if (!library) return;
+  const current = getOpenPath();
+  const files = library.entries.filter(({ type }) => type === 'file');
+  byId('tree-count').textContent = t('Files: {count}', { count: files.length });
+  byId('tree-partial').hidden = !library.isPartial;
+  if (query) {
+    const found = files.filter(({ path }) => path.toLowerCase().includes(query));
+    byId('tree').replaceChildren(
+      ...found.slice(0, MaxResults).map(({ path }) => renderTreeFile(path, path, current)),
+      ...(found.length === 0 ? [renderEmpty()] : []),
+    );
+    return;
+  }
+  const children = Map.groupBy(library.entries, ({ path }) =>
+    path.split('/').slice(0, -1).join('/'),
+  );
+  const renderFolder = (folder) =>
+    (children.get(folder) ?? [])
+      .toSorted(
+        (a, b) =>
+          Number(a.type === 'file') - Number(b.type === 'file') ||
+          a.path.localeCompare(b.path, 'en', { numeric: true }),
+      )
+      .map(({ path, type }) => {
+        const name = path.split('/').at(-1);
+        if (type === 'file') return renderTreeFile(path, name, current);
+        const isExpanded = state.expanded.has(path);
+        return element(
+          'li',
+          {},
+          element(
+            'button',
+            {
+              type: 'button',
+              className: 'tree-item tree-folder',
+              title: path,
+              'aria-expanded': String(isExpanded),
+              onclick: () => {
+                if (isExpanded) state.expanded.delete(path);
+                else state.expanded.add(path);
+                renderTree('');
+                byId('tree')
+                  .querySelector(`[title="${CSS.escape(path)}"]`)
+                  ?.focus();
+              },
+            },
+            element('bdi', { textContent: name }),
+          ),
+          ...(isExpanded ? [element('ul', {}, ...renderFolder(path))] : []),
+        );
+      });
+  byId('tree').replaceChildren(...renderFolder(''));
+}
+
+function renderTreeFile(path, label, current) {
+  return element(
+    'li',
+    {},
+    element(
+      'button',
+      {
+        type: 'button',
+        className: `tree-item ${isMarkdownPath(path) ? '' : 'unsupported'}`,
+        title: path,
+        'aria-current': String(path === current),
+        onclick: action(() => openPath(path)),
+      },
+      element('bdi', { textContent: label }),
     ),
   );
-  byId('library-count').textContent = library
-    ? query
-      ? t('{count} of {total}', { count: visible.length, total: all.length })
-      : t('Skills: {count}', { count: all.length })
-    : '';
-  byId('skill-list').replaceChildren(
-    ...visible.map((skill) => {
-      const status = skill.errors ? 'error' : skill.warnings ? 'warning' : 'ok';
-      const label = { error: t('Has errors'), warning: t('Has warnings'), ok: t('Valid') }[status];
-      return element(
-        'li',
-        {},
-        element(
-          'button',
-          {
-            type: 'button',
-            className: 'skill-item',
-            title: skill.id,
-            'aria-current': String(skill.id === state.skill?.id),
-            onclick: action(() => selectSkill(skill.id)),
-          },
-          element('span', { className: `status ${status}`, role: 'img', 'aria-label': label }),
-          element('bdi', { className: 'skill-name', dir: 'ltr', textContent: skill.name }),
-          element('span', {
-            className: 'skill-description',
-            dir: 'auto',
-            textContent: skill.description || t('No description'),
-          }),
-        ),
-      );
-    }),
-  );
-  if (library && visible.length === 0 && all.length > 0) {
-    byId('skill-list').append(element('li', { className: 'empty', textContent: t('No results') }));
+}
+
+function getOpenPath() {
+  const { skill, file, tab } = state;
+  if (skill && tab !== 'files') return joinPath(skill.id, skill.fileName);
+  return file ? joinPath(getOwner(), file.path) : null;
+}
+
+function revealOpenFile() {
+  const segments = getOpenPath()?.split('/').slice(0, -1) ?? [];
+  for (const index of segments.keys()) {
+    state.expanded.add(segments.slice(0, index + 1).join('/'));
   }
+}
+
+function renderSkillItem(skill) {
+  const status = skill.errors ? 'error' : skill.warnings ? 'warning' : 'ok';
+  const label = { error: t('Has errors'), warning: t('Has warnings'), ok: t('Valid') }[status];
+  return element(
+    'li',
+    {},
+    element(
+      'button',
+      {
+        type: 'button',
+        className: 'skill-item',
+        title: skill.id,
+        'aria-current': String(skill.id === state.skill?.id),
+        onclick: action(() => selectSkill(skill.id)),
+      },
+      element('span', { className: `status ${status}`, role: 'img', 'aria-label': label }),
+      element('bdi', { className: 'skill-name', dir: 'ltr', textContent: skill.name }),
+      element('span', {
+        className: 'skill-description',
+        dir: 'auto',
+        textContent: skill.description || t('No description'),
+      }),
+    ),
+  );
 }
 
 function renderWorkspace() {
   const { library, skill } = state;
-  byId('welcome').hidden = skill !== null;
-  byId('workspace').hidden = skill === null;
-  if (skill) {
-    byId('skill-title').textContent = skill.folderName;
+  const isOpen = skill !== null || state.file !== null;
+  byId('welcome').hidden = isOpen;
+  byId('workspace').hidden = !isOpen;
+  if (isOpen) {
+    byId('skill-title').textContent = skill?.folderName ?? state.file.path;
     renderTab();
     return;
   }
-  const isEmpty = library?.skills.length === 0;
+  const isEmpty = library?.skills.length === 0 && library.entries.length === 0;
   byId('welcome-title').textContent = !library
     ? t('Open a folder to get started')
     : isEmpty
       ? t('This folder has no skills yet')
-      : t('Select a skill from the list');
+      : t('Select a skill or a file from the list');
   byId('welcome-text').textContent = !library
-    ? t('Choose a folder and every skill in it will appear here.')
+    ? t('Choose a folder and everything in it will appear here.')
     : isEmpty
       ? t('Create the first one from a template.')
-      : t('Or create a new one from a template.');
+      : t('Or create a new skill from a template.');
   byId('welcome-action').textContent = library ? t('New skill') : t('Open folder');
 }
 
 function renderTab() {
+  const isDocument = state.skill === null;
+  const active = isDocument ? 'files' : state.tab;
+  for (const id of ['tabs', 'file-side', 'checks', 'duplicate', 'export', 'remove']) {
+    byId(id).hidden = isDocument;
+  }
   for (const tab of document.querySelectorAll('[role="tab"]')) {
-    const selected = tab.dataset.tab === state.tab;
+    const selected = tab.dataset.tab === active;
     tab.setAttribute('aria-selected', String(selected));
     tab.tabIndex = selected ? 0 : -1;
     byId(`panel-${tab.dataset.tab}`).hidden = !selected;
   }
-  if (state.tab === 'edit') loadForm();
-  if (state.tab === 'source') byId('source').value = state.skill.raw;
-  if (state.tab === 'files') renderFiles();
-  renderChecks();
+  if (active === 'edit') loadForm();
+  if (active === 'source') byId('source').value = state.skill.raw;
+  if (active === 'files') renderFiles();
+  if (!isDocument) renderChecks();
+  revealOpenFile();
+  renderLibrary();
   renderDirty();
 }
 
@@ -169,7 +271,7 @@ function loadForm() {
   byId('field-name').value = toFieldText(fields.name);
   byId('field-description').value = toFieldText(fields.description);
   byId('body').value = body;
-  showPreview();
+  showPreviews();
 }
 
 function renderNotes(issues) {
@@ -235,7 +337,7 @@ function updateRaw(raw) {
 
 function renderFiles() {
   byId('file-list').replaceChildren(
-    ...state.skill.files.map((entry) => {
+    ...(state.skill?.files ?? []).map((entry) => {
       const depth = Math.min(entry.path.split('/').length - 1, 6);
       const name = entry.path.split('/').at(-1);
       if (entry.type === 'folder') {
@@ -258,16 +360,20 @@ function renderFiles() {
   const isText = file?.kind === 'text';
   byId('file-bar').hidden = !file;
   byId('file-title').textContent = file?.path ?? '';
-  byId('file-text').hidden = !isText;
+  const isMarkdown = isText && isMarkdownPath(file.path);
+  byId('file-editor').hidden = !isText;
+  byId('file-format-bar').hidden = !isMarkdown;
+  byId('file-preview-pane').hidden = !isMarkdown;
   byId('file-message').hidden = isText;
   if (isText) byId('file-text').value = file.text;
+  if (isMarkdown) showPreviews();
   byId('file-message').textContent = !file
     ? t('Select a file from the list.')
-    : file.kind === 'large'
-      ? t('This file is too large to edit here. It will be included in the export.')
-      : t(
-          'This is not a text file, so it cannot be edited here. It will be included in the export.',
-        );
+    : {
+        unsupported: t('This file type is not supported. Only .md files can be edited here.'),
+        large: t('This file is too large to edit here.'),
+        binary: t('This file is not UTF-8 text, so it cannot be edited here.'),
+      }[file.kind];
 }
 
 async function refreshLibrary() {
@@ -289,7 +395,7 @@ async function loadSkill(id) {
 }
 
 async function writeWithConflictCheck(path, text, version) {
-  const saved = await request('writeFile', state.skill.id, path, text, version);
+  const saved = await request('writeFile', getOwner(), path, text, version);
   if (!saved.conflict) return saved.version;
   const overwrite = await confirmDialog({
     title: t('File changed outside the editor'),
@@ -301,7 +407,7 @@ async function writeWithConflictCheck(path, text, version) {
     kind: 'danger',
   });
   if (!overwrite) return null;
-  return (await request('writeFile', state.skill.id, path, text, null)).version;
+  return (await request('writeFile', getOwner(), path, text, null)).version;
 }
 
 async function saveAll() {
@@ -341,9 +447,19 @@ async function settleChanges() {
 }
 
 async function selectSkill(id) {
-  if (id === state.skill?.id || !(await settleChanges())) return;
+  if (id === state.skill?.id) {
+    state.tab = 'edit';
+    renderTab();
+    return;
+  }
+  if (!(await settleChanges())) return;
   state.tab = 'edit';
   await loadSkill(id);
+}
+
+async function readFile(owner, path) {
+  if (!isMarkdownPath(path)) return { kind: 'unsupported' };
+  return request('readFile', owner, path);
 }
 
 async function selectFile(path) {
@@ -352,15 +468,57 @@ async function selectFile(path) {
     renderTab();
     return;
   }
-  if (path === state.file?.path) return;
+  if (path === state.file?.path) {
+    state.tab = 'files';
+    renderTab();
+    return;
+  }
   if (isFileDirty() && !(await settleChanges())) return;
-  const file = await request('readFile', state.skill.id, path);
+  const file = await readFile(state.skill.id, path);
   state.file = { ...file, path, savedText: file.text };
   state.tab = 'files';
   renderTab();
 }
 
+async function openPath(path) {
+  const [skill] = state.library.skills
+    .filter(({ id }) => id === '.' || path.startsWith(`${id}/`))
+    .sort((a, b) => b.id.length - a.id.length);
+  if (!skill) return openDocument(path);
+  if (skill.id !== state.skill?.id) {
+    if (!(await settleChanges())) return;
+    state.tab = 'edit';
+    await loadSkill(skill.id);
+  }
+  await selectFile(skill.id === '.' ? path : path.slice(skill.id.length + 1));
+}
+
+async function openDocument(path) {
+  if (!state.skill && path === state.file?.path) return;
+  if (!(await settleChanges())) return;
+  const file = await readFile('.', path);
+  state.skill = null;
+  state.file = { ...file, path, savedText: file.text };
+  renderWorkspace();
+}
+
+function findLinkedFile(href, base) {
+  const { library, skill } = state;
+  const known = new Set(
+    [
+      ...library.entries,
+      ...(skill?.files ?? []).map(({ path, type }) => ({ path: joinPath(skill.id, path), type })),
+    ]
+      .filter(({ type }) => type === 'file')
+      .map(({ path }) => path),
+  );
+  return [base, getOwner()]
+    .map((folder) => resolveLink(folder, href))
+    .find((path) => path && known.has(path));
+}
+
 function showLibrary(library) {
+  if (library?.root !== state.library?.root) state.expanded.clear();
   state.library = library;
   state.skill = null;
   state.file = null;
@@ -379,8 +537,12 @@ async function openLibrary() {
 async function reload() {
   if (!(await settleChanges())) return;
   await refreshLibrary();
-  const { skill } = state;
-  if (skill && state.library.skills.some((item) => item.id === skill.id)) await loadSkill(skill.id);
+  const { skill, file } = state;
+  if (!skill && file && state.library.entries.some(({ path }) => path === file.path)) {
+    state.file = null;
+    await openDocument(file.path);
+  } else if (skill && state.library.skills.some((item) => item.id === skill.id))
+    await loadSkill(skill.id);
   else showLibrary(state.library);
 }
 
@@ -485,7 +647,7 @@ async function createSkill() {
   await refreshLibrary();
   state.tab = 'edit';
   await loadSkill(created.id);
-  showToast('Skill created');
+  showToast(t('Skill created'));
 }
 
 async function duplicateSkill() {
@@ -510,7 +672,7 @@ async function duplicateSkill() {
   if (!name) return;
   await refreshLibrary();
   await loadSkill(copyId);
-  showToast('Copy created');
+  showToast(t('Copy created'));
 }
 
 async function removeSkill() {
@@ -525,13 +687,13 @@ async function removeSkill() {
   if (!confirmed) return;
   await request('removeSkill', skill.id);
   showLibrary(await request('listSkills'));
-  showToast('Skill moved to the Recycle Bin');
+  showToast(t('Skill moved to the Recycle Bin'));
 }
 
 async function exportSkill() {
   if (!(await settleChanges())) return;
   const path = await request('exportSkill', state.skill.id);
-  if (path) showToast('Zip exported');
+  if (path) showToast(t('Zip exported'));
   if (isDirty()) await loadSkill(state.skill.id);
 }
 
@@ -542,7 +704,7 @@ async function renameFolder() {
   state.skill.folderName = name;
   await refreshLibrary();
   renderWorkspace();
-  showToast('Folder renamed');
+  showToast(t('Folder renamed'));
 }
 
 async function createFile() {
@@ -555,6 +717,7 @@ async function createFile() {
     check: async (value) => {
       const normalized = normalizeRelativePath(value);
       if (!normalized) return t('Enter a path inside the skill');
+      if (!isMarkdownPath(normalized)) return t('The file name must end with .md');
       try {
         await request('createFile', state.skill.id, normalized);
         return null;
@@ -588,11 +751,15 @@ async function removeFile() {
     kind: 'danger',
   });
   if (!confirmed) return;
-  await request('removeFile', state.skill.id, path);
+  await request('removeFile', getOwner(), path);
   state.file = null;
-  await refreshFiles();
-  await refreshLibrary();
-  showToast('File moved to the Recycle Bin');
+  if (state.skill) {
+    await refreshFiles();
+    await refreshLibrary();
+  } else {
+    showLibrary(await request('listSkills'));
+  }
+  showToast(t('File moved to the Recycle Bin'));
 }
 
 function collectStaticTexts() {
@@ -643,12 +810,46 @@ function showDirection() {
 async function setDirection(direction) {
   document.documentElement.dataset.direction = direction;
   showDirection();
-  if (state.skill) showPreview();
+  showPreviews();
   await request('setDirection', direction);
 }
 
-function showPreview() {
-  renderPreview(byId('preview'), byId('body').value, state.skill.id, getDirection());
+function showPreview(target, body, base) {
+  renderPreview(target, body, {
+    base,
+    direction: getDirection(),
+    isLinked: (href) => Boolean(findLinkedFile(href, base)),
+  });
+  target.onclick = (event) => {
+    const link = event.target.closest('a');
+    if (!link) return;
+    event.preventDefault();
+    const href = link.getAttribute('href') ?? '';
+    if (href === '' || href.startsWith('#')) return;
+    const path = findLinkedFile(href, base);
+    if (path) action(() => openPath(path))();
+    else if (isExternalLink(href)) showToast(t('External links do not open from the editor'));
+    else showToast(t('This file is not in the folder you opened'), 'error');
+  };
+}
+
+function showPreviews() {
+  const { skill, file, tab } = state;
+  if (skill && tab === 'edit') showPreview(byId('preview'), byId('body').value, skill.id);
+  if (file?.kind === 'text' && isMarkdownPath(file.path) && (!skill || tab === 'files')) {
+    const { status, body } = readSkill(file.text);
+    const folder = file.path.split('/').slice(0, -1).join('/');
+    showPreview(
+      byId('file-preview'),
+      status === 'ok' ? body : file.text,
+      joinPath(getOwner(), folder),
+    );
+  }
+}
+
+function schedulePreviews() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(showPreviews, PreviewDelay);
 }
 
 function applyTheme(theme) {
@@ -672,7 +873,7 @@ async function chooseTheme() {
           try {
             await request('setTheme', theme.id);
           } catch {
-            showToast('Your choice was not saved', 'error');
+            showToast(t('Your choice was not saved'), 'error');
           }
         },
       },
@@ -716,8 +917,7 @@ async function showInfo() {
   });
 }
 
-function applyFormat(name) {
-  const editor = byId('body');
+function applyFormat(editor, name) {
   const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
   editor.focus();
   document.execCommand('insertText', false, FormatActions[name](selected));
@@ -725,7 +925,7 @@ function applyFormat(name) {
 
 function bindEvents() {
   const save = action(async () => {
-    if (isDirty() && (await saveAll())) showToast('Saved');
+    if (isDirty() && (await saveAll())) showToast(t('Saved'));
   });
   byId('open-library').onclick = action(openLibrary);
   byId('themes').hidden = Themes.length < 2;
@@ -749,15 +949,13 @@ function bindEvents() {
     updateRaw(setSkillField(state.skill.raw, 'description', target.value));
   byId('body').oninput = ({ target }) => {
     updateRaw(setSkillBody(state.skill.raw, target.value));
-    clearTimeout(previewTimer);
-    previewTimer = setTimeout(() => {
-      if (state.skill) showPreview();
-    }, PreviewDelay);
+    schedulePreviews();
   };
   byId('source').oninput = ({ target }) => updateRaw(target.value);
   byId('file-text').oninput = ({ target }) => {
     state.file.text = target.value;
     renderDirty();
+    schedulePreviews();
   };
   byId('language').onclick = ({ target }) => {
     if (target.dataset.language) action(() => chooseLanguage(target.dataset.language))();
@@ -765,9 +963,14 @@ function bindEvents() {
   byId('direction').onclick = ({ target }) => {
     if (target.dataset.direction) action(() => setDirection(target.dataset.direction))();
   };
-  byId('format-bar').onclick = ({ target }) => {
-    if (target.dataset.format) applyFormat(target.dataset.format);
-  };
+  for (const [bar, editor] of [
+    ['format-bar', 'body'],
+    ['file-format-bar', 'file-text'],
+  ]) {
+    byId(bar).onclick = ({ target }) => {
+      if (target.dataset.format) applyFormat(byId(editor), target.dataset.format);
+    };
+  }
 
   const tabs = [...document.querySelectorAll('[role="tab"]')];
   for (const [index, tab] of tabs.entries()) {
@@ -784,15 +987,6 @@ function bindEvents() {
     };
   }
 
-  byId('preview').onclick = (event) => {
-    const link = event.target.closest('a');
-    if (!link) return;
-    event.preventDefault();
-    const path = toLocalPath(link.getAttribute('href'));
-    const entry = state.skill.files.find((file) => file.path === path && file.type === 'file');
-    if (entry) action(() => selectFile(path))();
-    else showToast('External links do not open from the editor');
-  };
   document.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.code === 'KeyS') {
       event.preventDefault();

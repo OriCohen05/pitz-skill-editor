@@ -19,6 +19,7 @@ import {
   buildSkill,
   getDescriptionProblem,
   getNameProblem,
+  joinPath,
   readSkill,
   setSkillField,
   SkillFileName,
@@ -27,7 +28,7 @@ import {
 import { t } from '../shared/i18n.js';
 import { Templates } from '../shared/templates.js';
 
-const MaxScanDepth = 6;
+const MaxEntries = 20000;
 const MaxFiles = 5000;
 const MaxTextBytes = 2 * 1024 * 1024;
 const MaxExportBytes = 500 * 1024 * 1024;
@@ -200,42 +201,72 @@ export class Library {
       : files.find((name) => name.toLowerCase() === SkillFileName.toLowerCase());
   }
 
-  async list() {
-    const skills = [];
-    const visit = async (folder, depth) => {
-      let fileName;
+  async scan() {
+    const entries = [];
+    const folders = [''];
+    for (const folder of folders) {
       let children;
       try {
-        fileName = await this.findSkillFile(folder);
-        children = await readdir(folder, { withFileTypes: true });
+        children = await readdir(join(this.root, folder), { withFileTypes: true });
       } catch (error) {
-        if (depth === 0) throw error;
-        return;
+        if (folder === '') throw error;
+        continue;
       }
-      if (fileName) {
-        skills.push(await this.summarize(toPosix(relative(this.root, folder)) || RootId, fileName));
-        return;
-      }
-      if (depth === MaxScanDepth) return;
       for (const child of children) {
-        if (child.isDirectory() && !IgnoredFolders.has(child.name)) {
-          await visit(join(folder, child.name), depth + 1);
-        }
+        const isFolder = child.isDirectory();
+        if (!isFolder && !child.isFile()) continue;
+        if (isFolder && IgnoredFolders.has(child.name)) continue;
+        if (entries.length === MaxEntries) return { entries, isPartial: true };
+        const path = joinPath(folder, child.name);
+        entries.push({ path, type: isFolder ? 'folder' : 'file' });
+        if (isFolder) folders.push(path);
       }
-    };
-    await visit(this.root, 0);
+    }
+    return { entries, isPartial: false };
+  }
+
+  async list() {
+    const { entries, isPartial } = await this.scan();
+    const skillFiles = new Map();
+    for (const { path, type } of entries) {
+      const name = path.split('/').at(-1);
+      if (type !== 'file' || name.toLowerCase() !== SkillFileName.toLowerCase()) continue;
+      const id = path.split('/').slice(0, -1).join('/') || RootId;
+      if (!skillFiles.has(id) || name === SkillFileName) skillFiles.set(id, name);
+    }
+    const isNested = (id) =>
+      id !== RootId &&
+      (skillFiles.has(RootId) ||
+        id.split('/').some((_, index, parts) => skillFiles.has(parts.slice(0, index).join('/'))));
+    const skills = [];
+    for (const [id, fileName] of skillFiles) {
+      if (!isNested(id)) skills.push(await this.summarize(id, fileName));
+    }
     skills.sort((a, b) => a.folderName.localeCompare(b.folderName, 'en'));
-    return { root: this.root, rootName: basename(this.root) || this.root, skills };
+    return {
+      root: this.root,
+      rootName: basename(this.root) || this.root,
+      skills,
+      entries,
+      isPartial,
+    };
   }
 
   async summarize(id, fileName) {
     const folderName = this.folderNameOf(id);
-    const summary = { id, folderName, name: folderName, description: '', errors: 0, warnings: 0 };
+    const summary = {
+      id,
+      folderName,
+      name: folderName,
+      description: '',
+      errors: 0,
+      warnings: 0,
+    };
     try {
       const folder = await this.locate(id);
+      const files = (await walk(folder)).map((entry) => entry.path);
       const decoded = decodeText(await readFile(join(folder, fileName)));
       if (!decoded) return { ...summary, errors: 1 };
-      const files = (await walk(folder)).map((entry) => entry.path);
       const { fields } = readSkill(decoded.text);
       const issues = validateSkill({ raw: decoded.text, folderName, fileName, files });
       return {

@@ -1,14 +1,26 @@
 export const Hebrew = {
+  'Skills: {count} of {total}': 'skills: {count} מתוך {total}',
+  'Files: {count}': 'קבצים: {count}',
+  'Skills and files': 'skills וקבצים',
+  'This file type is not supported. Only .md files can be edited here.':
+    'סוג הקובץ הזה לא נתמך. אפשר לערוך כאן רק קובצי ‎.md',
+  'This file is too large to edit here.': 'הקובץ גדול מדי לעריכה כאן.',
+  'This file is not UTF-8 text, so it cannot be edited here.':
+    'הקובץ הזה הוא לא טקסט UTF-8, ולכן אי אפשר לערוך אותו כאן.',
+  'The file name must end with .md': 'שם הקובץ חייב להסתיים ב-‎.md',
+  'Choose a folder and everything in it will appear here.': 'בוחרים תיקייה, וכל מה שבה יופיע כאן.',
+  'Select a skill or a file from the list': 'בוחרים skill או קובץ מהרשימה',
+  'Or create a new skill from a template.': 'או יוצרים skill חדש מתבנית.',
+  'Search skills and files': 'חיפוש skills וקבצים',
+  'This folder has too many files, so only some are listed.':
+    'יש בתיקייה יותר מדי קבצים, ולכן רק חלק מהם מופיעים.',
+  'This file is not in the folder you opened': 'הקובץ הזה לא נמצא בתיקייה שפתחת',
   '{path} was changed or deleted since you opened it. Saving will overwrite what is on disk now.':
     '{path} השתנה או נמחק מאז שנפתח. שמירה תדרוס את מה שיש עכשיו בדיסק.',
-  'This is not a text file, so it cannot be edited here. It will be included in the export.':
-    'זה לא קובץ טקסט, ולכן אי אפשר לערוך אותו כאן. הוא ייכלל בייצוא.',
   'Use only lowercase English letters, digits and single hyphens between words':
     'בשם מותר להשתמש רק באותיות אנגליות קטנות, ספרות ומקף בודד בין מילים',
   'More than {BodyMaxLines} lines: consider moving details to separate files':
     'יותר מ-{BodyMaxLines} שורות: כדאי להעביר פרטים לקבצים נלווים',
-  'This file is too large to edit here. It will be included in the export.':
-    'הקובץ גדול מדי לעריכה כאן. הוא ייכלל בייצוא.',
   'A skill cannot be created inside another skill. Open the parent folder':
     'אי אפשר ליצור skill בתוך skill אחר. צריך לפתוח את תיקיית האב',
   'SKILL.md cannot be deleted on its own. Delete the whole skill instead':
@@ -33,8 +45,6 @@ export const Hebrew = {
     'לא הצלחתי להעביר לסל המיחזור, ולכן לא נמחק כלום',
   'The file must be named {SkillFileName}, not {fileName}':
     'שם הקובץ צריך להיות {SkillFileName}, ולא {fileName}',
-  'Choose a folder and every skill in it will appear here.':
-    'בוחרים תיקייה, וכל ה-skills שבה יופיעו כאן.',
   'Template placeholders left to fill in: {placeholders}':
     'נשארו מקומות להשלמה מהתבנית: {placeholders}',
   'Windows reserves this name, so it cannot be a folder':
@@ -56,14 +66,12 @@ export const Hebrew = {
   'A folder named {name} already exists': 'כבר קיימת תיקייה בשם {name}',
   'Create the first one from a template.': 'אפשר ליצור את הראשון מתבנית מוכנה.',
   'compatibility must be non-empty text': 'השדה compatibility חייב להיות טקסט לא ריק',
-  'Or create a new one from a template.': 'או יוצרים אחד חדש מתבנית.',
   'External image not loaded: {source}': 'תמונה חיצונית לא נטענת: {source}',
   'The file or folder no longer exists': 'הקובץ או התיקייה כבר לא קיימים',
   'The file is open in another program': 'הקובץ פתוח בתוכנה אחרת',
   'A file named {path} already exists': 'כבר קיים קובץ בשם {path}',
   'A file named {name} already exists': 'כבר קיים קובץ בשם {name}',
   'Invalid YAML on line {line}': 'YAML לא תקין בשורה {line}',
-  '{count} of {total}': '{count} מתוך {total}',
   'The path is outside the library': 'הנתיב מחוץ לספרייה',
   'The folder has no SKILL.md file': 'אין בתיקייה קובץ SKILL.md',
   'The skill is larger than 500 MB': 'ה-skill גדול מ-500MB',
@@ -75,7 +83,6 @@ export const Hebrew = {
   'File moved to the Recycle Bin': 'הקובץ עבר לסל המיחזור',
   'The file has no instructions': 'אין הוראות בגוף הקובץ',
   'Open a folder to get started': 'פותחים תיקייה ומתחילים',
-  'Select a skill from the list': 'בוחרים skill מהרשימה',
   'Select a file from the list.': 'בוחרים קובץ מהרשימה.',
   'Save them before continuing?': 'לשמור אותם לפני שממשיכים?',
   'Delete {folderName}?': 'למחוק את {folderName}?',
@@ -151,7 +158,7 @@ export const Hebrew = {
   'Invalid name: {name}': 'שם לא חוקי: {name}',
   'The whole folder will move to the Recycle Bin. Files: {files}':
     'התיקייה כולה תעבור לסל המיחזור. מספר קבצים: {files}',
-  'Skills: {count}': 'סה״כ {count}',
+  'Skills: {count}': 'skills: {count}',
   'Created by': 'נוצר על ידי',
   Version: 'גרסה',
   'Built on': 'מבוסס על',
@@ -164,8 +171,6 @@ export const Hebrew = {
   'Ori Cohen': 'אורי כהן',
   Refresh: 'רענון',
   Info: 'מידע',
-  'Skill library': 'ספריית skills',
-  'Search name or description': 'חיפוש לפי שם או תיאור',
   'Search skills': 'חיפוש skills',
   Views: 'תצוגות',
   Edit: 'עריכה',

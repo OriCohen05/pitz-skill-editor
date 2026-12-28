@@ -31,6 +31,11 @@ before(async () => {
   root = join(work, 'skills');
   await mkdir(join(root, 'broken-skill'), { recursive: true });
   await writeFile(join(root, 'broken-skill/SKILL.md'), '---\nname: [oops\n---\n\nטקסט\n');
+  await mkdir(join(root, 'shared/deep'), { recursive: true });
+  await writeFile(join(root, 'shared/run.py'), 'print(1)\n');
+  await writeFile(join(root, 'README.md'), '# קרא אותי\n');
+  await writeFile(join(root, 'shared/style.md'), '# סגנון\n\n[עוד](deep/more.md) `../README.md`\n');
+  await writeFile(join(root, 'shared/deep/more.md'), '# עוד\n');
   app = await _electron.launch({
     executablePath,
     args: [project, `--user-data-dir=${join(work, 'profile')}`, '--no-sandbox'],
@@ -159,7 +164,7 @@ test('handles mixed Hebrew and English text', async () => {
     'Created by Ori Cohen · Built on Electron',
   );
   await click('Info');
-  assert.match(await page.locator('.info').textContent(), /Ori Cohen.*1\.1\.0.*Electron 45/);
+  assert.match(await page.locator('.info').textContent(), /Ori Cohen.*1\.2\.0.*Electron 45/);
   await shot('10-info');
   await dialogClick('Close');
 });
@@ -236,6 +241,55 @@ test('warns about unsaved changes and outside changes', async () => {
   await dialogClick('Overwrite');
   await toast('Saved');
   assert.match(await readFile(join(root, 'renamed-skill/SKILL.md'), 'utf8'), /הגרסה שלי/);
+});
+
+test('browses every file in the folder and edits the Markdown ones', async () => {
+  const item = (path) => page.locator(`.tree-item[title="${path}"]`);
+  await item('shared').click();
+  await item('shared/run.py').click();
+  await page.locator('#file-message', { hasText: 'not supported' }).waitFor();
+  assert.equal(await page.locator('#file-text').isVisible(), false);
+  await shot('13-unsupported');
+  await item('renamed-skill/SKILL.md').click();
+  await page.locator('#body').fill('לפי [הסגנון](../shared/style.md) ולפי `references/guide.md`');
+  await click('Save');
+  await toast('Saved');
+  await page.locator('#preview a', { hasText: 'guide.md' }).click();
+  await page.locator('#file-preview h1', { hasText: 'מדריך חדש' }).waitFor();
+  await page.locator('#tab-edit').click();
+  await page.locator('#preview a', { hasText: 'הסגנון' }).click();
+  await page.locator('#file-preview h1', { hasText: 'סגנון' }).waitFor();
+  assert.equal(await page.locator('#skill-title').textContent(), 'shared/style.md');
+  assert.equal(await page.locator('#tabs').isVisible(), false);
+  await shot('12-document');
+  await page.locator('#file-preview a', { hasText: 'README.md' }).click();
+  await page.locator('#file-preview h1', { hasText: 'קרא אותי' }).waitFor();
+  await item('shared/style.md').click();
+  await page.locator('#file-preview a', { hasText: 'עוד' }).click();
+  await page.locator('#file-text').fill('# גרסה חדשה\n');
+  await page.locator('#file-preview h1', { hasText: 'גרסה חדשה' }).waitFor();
+  await item('README.md').click();
+  await dialogClick('Cancel');
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+  await page.keyboard.press('Control+s');
+  await toast('Saved');
+  assert.equal(await readFile(join(root, 'shared/deep/more.md'), 'utf8'), '# גרסה חדשה\n');
+  await page.locator('#search').fill('more');
+  assert.equal(await page.locator('.tree-item').count(), 1);
+  await page.locator('#search').fill('');
+  await click('Delete file');
+  await dialogClick('Delete');
+  await toast('File moved');
+  await assert.rejects(access(join(root, 'shared/deep/more.md')));
+  await click('עברית');
+  await item('README.md').click();
+  await page.locator('#file-text').fill('# חדש\n');
+  await click('שמירה');
+  await toast('נשמר');
+  await click('English');
+  await page.locator('.skill-item', { hasText: 'renamed-skill' }).click();
+  await item('renamed-skill/references/guide.md').click();
+  await page.locator('#file-preview h1', { hasText: 'מדריך חדש' }).waitFor();
 });
 
 test('duplicates, searches and removes only after approval', async () => {

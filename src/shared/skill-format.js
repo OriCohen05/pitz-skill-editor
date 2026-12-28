@@ -129,13 +129,25 @@ export function normalizeRelativePath(path) {
   return segments.join('/');
 }
 
-export function toLocalPath(href) {
+export function isExternalLink(href) {
+  return ExternalLink.test(href);
+}
+
+export function isMarkdownPath(path) {
+  return /\.(?:md|markdown|mdx)$/i.test(path);
+}
+
+export function joinPath(folder, path) {
+  return folder === '' || folder === '.' ? path : `${folder}/${path}`;
+}
+
+export function resolveLink(folder, href) {
   if (!href || ExternalLink.test(href)) return null;
   const path = href.split(/[?#]/)[0];
   try {
-    return normalizeRelativePath(decodeURIComponent(path));
+    return normalizeRelativePath(joinPath(folder, decodeURIComponent(path)));
   } catch {
-    return normalizeRelativePath(path);
+    return normalizeRelativePath(joinPath(folder, path));
   }
 }
 
@@ -143,7 +155,7 @@ export function getLocalLinks(body) {
   const links = new Set();
   walkTokens(lexer(body), (token) => {
     if (token.type === 'link' || token.type === 'image') {
-      const path = toLocalPath(token.href);
+      const path = resolveLink('', token.href);
       if (path) links.add(path);
     }
   });

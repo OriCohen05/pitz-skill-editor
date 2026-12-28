@@ -13,6 +13,9 @@ await mkdir(root, { recursive: true });
 await mkdir(profile, { recursive: true });
 await writeFile(join(profile, 'settings.json'), JSON.stringify({ lastRoot: root }));
 
+await mkdir(join(root, 'shared'));
+await writeFile(join(root, 'shared', 'style.md'), '# סגנון\r\n');
+
 const started = Date.now();
 const child = spawn(executable, ['--remote-debugging-port=9333'], { stdio: 'inherit' });
 let exitCode;
@@ -57,6 +60,15 @@ assert.equal(exitCode, undefined);
 await page.locator('#tab-files').click();
 await page.locator('#file-list').getByRole('button', { name: 'guide.md' }).click();
 await page.locator('#file-text').waitFor();
+
+await page.locator('.tree-item[title="shared"]').click();
+await page.locator('.tree-item[title="shared/style.md"]').click();
+await page.locator('#file-preview h1').waitFor();
+await page.locator('#file-text').fill('# חדש\n');
+await page.keyboard.press('Control+s');
+await page.locator('#save:disabled').waitFor();
+assert.equal(await readFile(join(root, 'shared', 'style.md'), 'utf8'), '# חדש\r\n');
+await page.locator('.skill-item').click();
 
 const connections = execFileSync(
   'powershell',

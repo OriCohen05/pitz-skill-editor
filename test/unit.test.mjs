@@ -9,7 +9,7 @@ import {
   readSkill,
   setSkillBody,
   setSkillField,
-  toLocalPath,
+  resolveLink,
   validateSkill,
 } from '../src/shared/skill-format.js';
 import { Templates } from '../src/shared/templates.js';
@@ -79,8 +79,9 @@ describe('format', () => {
       links.map((issue) => issue.field),
       ['link'],
     );
-    assert.equal(toLocalPath('../x.md'), null);
-    assert.equal(toLocalPath('./a%20b.md#x'), 'a b.md');
+    assert.equal(resolveLink('', '../x.md'), null);
+    assert.equal(resolveLink('skills/a', '../../shared/x.md'), 'shared/x.md');
+    assert.equal(resolveLink('', './a%20b.md#x'), 'a b.md');
   });
 });
 

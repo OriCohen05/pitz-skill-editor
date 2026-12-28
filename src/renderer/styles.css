@@ -258,6 +258,96 @@ textarea {
   text-align: right;
 }
 
+.library-lists {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.library-lists section {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.library-lists section:first-child {
+  max-height: 45%;
+}
+
+.library-lists section:last-child {
+  flex: 1;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--line);
+}
+
+.library-lists h2 {
+  padding-block-end: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tree {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.tree,
+.tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree ul {
+  padding-left: 14px;
+}
+
+.tree-item {
+  overflow: hidden;
+  width: 100%;
+  padding: 3px 8px 3px 20px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 13px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tree-folder {
+  padding-left: 6px;
+  font-weight: 600;
+}
+
+.tree-folder::before {
+  display: inline-block;
+  width: 14px;
+  color: var(--muted);
+  content: '▸';
+}
+
+.tree-folder[aria-expanded='true']::before {
+  content: '▾';
+}
+
+.tree-item.unsupported {
+  color: var(--muted);
+}
+
+.tree-item:hover {
+  background: var(--tint);
+}
+
+.tree-item[aria-current='true'] {
+  background: var(--selected);
+  font-weight: 600;
+}
+
 .status {
   width: 9px;
   height: 9px;
@@ -469,6 +559,16 @@ h3.ok {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+
+#file-format-bar {
+  align-items: center;
+  min-height: 32px;
+  padding-block-end: 4px;
+}
+
+.split:has(> #file-preview-pane[hidden]) {
+  grid-template-columns: 1fr;
 }
 
 .pane-bar {

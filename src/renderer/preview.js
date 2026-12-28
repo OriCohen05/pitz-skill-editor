@@ -1,7 +1,7 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { t } from '../shared/i18n.js';
-import { toLocalPath } from '../shared/skill-format.js';
+import { resolveLink } from '../shared/skill-format.js';
 import { element } from './dom.js';
 
 const SanitizeOptions = {
@@ -21,13 +21,13 @@ function detectDirection(node, fallback) {
   return rtl > ltr ? 'rtl' : 'ltr';
 }
 
-export function renderPreview(target, body, skillId, direction) {
+export function renderPreview(target, body, { base, direction, isLinked }) {
   const fragment = DOMPurify.sanitize(marked.parse(body, { gfm: true }), SanitizeOptions);
   for (const image of fragment.querySelectorAll('img')) {
     const source = image.getAttribute('src') ?? '';
-    const path = toLocalPath(source);
+    const path = resolveLink(base, source);
     if (path) {
-      image.src = `/asset/${encodeURIComponent(skillId)}/${encodeURIComponent(path)}`;
+      image.src = `/asset/${encodeURIComponent('.')}/${encodeURIComponent(path)}`;
     } else if (!source.startsWith('data:image/')) {
       image.replaceWith(
         element('span', {
@@ -46,5 +46,12 @@ export function renderPreview(target, body, skillId, direction) {
     block.dir = isAuto ? detectDirection(block, page) : direction;
   }
   for (const code of fragment.querySelectorAll('pre,code')) code.dir = 'ltr';
+  for (const code of fragment.querySelectorAll('code')) {
+    const href = code.textContent.trim();
+    if (code.closest('pre,a') || !isLinked(href)) continue;
+    const link = element('a', { href });
+    code.replaceWith(link);
+    link.append(code);
+  }
   target.replaceChildren(fragment);
 }
