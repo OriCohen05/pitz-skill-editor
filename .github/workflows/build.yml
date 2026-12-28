@@ -16,12 +16,13 @@ jobs:
       - run: bun run lint
       - run: bun run test
       - run: bun run dist
-      - run: sha256sum release/pitzuach-skill-editor.exe
+      - run: cd release/win-unpacked && find . -type f | sort | xargs -d '\n' sha256sum
+      - run: mv release/pitzuach-skill-editor.exe release/pitzuach-skill-editor.txt
+      - run: sha256sum release/pitzuach-skill-editor.txt
       - uses: actions/upload-artifact@v4
         with:
           name: pitzuach-skill-editor
-          path: release/pitzuach-skill-editor.exe
-          compression-level: 0
+          path: release/pitzuach-skill-editor.txt
           if-no-files-found: error
   windows:
     needs: build
@@ -40,7 +41,6 @@ jobs:
       - name: Rename from txt and run
         shell: pwsh
         run: |
-          Rename-Item release/pitzuach-skill-editor.exe pitzuach-skill-editor.txt
           Rename-Item release/pitzuach-skill-editor.txt pitzuach-skill-editor.exe
           Get-FileHash release/pitzuach-skill-editor.exe -Algorithm SHA256 | Format-List
           node test/windows-smoke.mjs release/pitzuach-skill-editor.exe
@@ -51,27 +51,3 @@ jobs:
           name: windows-screenshot
           path: release/windows.png
           if-no-files-found: ignore
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: windows
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: pitzuach-skill-editor
-      - name: Package and publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mv pitzuach-skill-editor.exe pitzuach-skill-editor.txt
-          zip -9 pitzuach-skill-editor.zip pitzuach-skill-editor.txt
-          {
-            echo 'pitzuach-skill-editor.txt הוא קובץ הפעלה של Windows (exe). משנים את הסיומת ל-exe ומפעילים.'
-            echo
-            echo '```'
-            sha256sum pitzuach-skill-editor.txt pitzuach-skill-editor.zip
-            echo '```'
-          } > notes.md
-          gh release create "$GITHUB_REF_NAME" --draft pitzuach-skill-editor.zip --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md
