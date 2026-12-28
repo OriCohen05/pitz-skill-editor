@@ -110,6 +110,31 @@ test('creates from a template, edits, previews and saves', async () => {
   assert.ok(saved.startsWith('---\nname: my-skill\n') && saved.endsWith(text));
 });
 
+test('switches and remembers themes', async () => {
+  const html = page.locator('html');
+  assert.equal(await html.getAttribute('data-theme'), 'original');
+  await click('ערכת צבעים');
+  assert.equal(await page.locator('.theme-card').count(), 8);
+  await shot('7-themes');
+  for (const [label, id] of [
+    ['קובלט', 'cobalt'],
+    ['ליאל מוד', 'dusty-pink'],
+  ]) {
+    await page.locator('.theme-card', { hasText: label }).click();
+    assert.equal(await html.getAttribute('data-theme'), id);
+  }
+  await dialogClick('סגירה');
+  await shot('8-liel');
+  assert.match(await page.locator('.topbar .logo').getAttribute('src'), /dusty-pink/);
+  const settings = JSON.parse(await readFile(join(work, 'profile/settings.json'), 'utf8'));
+  assert.deepEqual(settings, { lastRoot: root, theme: 'dusty-pink' });
+  const served = await app.evaluate(async ({ net }) => {
+    const response = await net.fetch('app://editor/ui/index.html');
+    return response.text();
+  });
+  assert.match(served, /data-theme="dusty-pink"/);
+});
+
 test('formats the selection and keeps undo', async () => {
   const body = page.locator('#body');
   const original = await body.inputValue();

@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('editor', {
   createFile: call('file:create'),
   removeFile: call('file:remove'),
   importFiles: call('file:import'),
+  setTheme: call('theme:set'),
   setDirty: call('window:dirty'),
   closeWindow: call('window:close'),
   onCloseRequested: (listener) => {

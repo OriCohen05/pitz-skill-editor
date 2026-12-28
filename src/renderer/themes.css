@@ -1,0 +1,55 @@
+[data-theme='original'] {
+  --shell: #a9bfcc;
+  --brand: #7894a5;
+  --brand-strong: #426679;
+  --ink: #16384c;
+}
+
+[data-theme='dusty-pink'] {
+  --shell: #dab0c1;
+  --brand: #ac6d88;
+  --brand-strong: #864863;
+  --ink: #4a243f;
+}
+
+[data-theme='burnt-orange'] {
+  --shell: #e8ab79;
+  --brand: #cb7546;
+  --brand-strong: #98472b;
+  --ink: #3b1e18;
+}
+
+[data-theme='walnut'] {
+  --shell: #c8a47e;
+  --brand: #966447;
+  --brand-strong: #75472f;
+  --ink: #382520;
+}
+
+[data-theme='petrol'] {
+  --shell: #95bcb3;
+  --brand: #4d8888;
+  --brand-strong: #2d6064;
+  --ink: #173e45;
+}
+
+[data-theme='cobalt'] {
+  --shell: #89ade0;
+  --brand: #426bb2;
+  --brand-strong: #2d4d91;
+  --ink: #172d56;
+}
+
+[data-theme='navy-copper'] {
+  --shell: #8fa9bf;
+  --brand: #526f8a;
+  --brand-strong: #8a442a;
+  --ink: #1f3345;
+}
+
+[data-theme='plum'] {
+  --shell: #b9a8cf;
+  --brand: #806b9b;
+  --brand-strong: #5e487d;
+  --ink: #332540;
+}

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 import { Library, LibraryError } from './library.js';
+import { resolveTheme } from '../shared/themes.js';
 import { AppOrigin, createHandler, Scheme } from './protocol.js';
 
 const Title = 'פיצוח – עורך Skills';
@@ -21,6 +22,7 @@ const settingsPath = () => join(app.getPath('userData'), 'settings.json');
 
 let mainWindow = null;
 let library = null;
+let settings = {};
 let isDirty = false;
 let canClose = false;
 
@@ -39,13 +41,15 @@ protocol.registerSchemesAsPrivileged([
 
 async function readSettings() {
   try {
-    return JSON.parse(await readFile(settingsPath(), 'utf8'));
+    const saved = JSON.parse(await readFile(settingsPath(), 'utf8'));
+    return saved && typeof saved === 'object' ? saved : {};
   } catch {
     return {};
   }
 }
 
-async function saveSettings(settings) {
+async function saveSettings(changes) {
+  settings = { ...settings, ...changes };
   try {
     await mkdir(dirname(settingsPath()), { recursive: true });
     await writeFile(settingsPath(), JSON.stringify(settings), 'utf8');
@@ -69,6 +73,10 @@ async function openLibrary(root) {
   await saveSettings({ lastRoot: root });
   mainWindow.setTitle(`${listing.rootName} – ${Title}`);
   return listing;
+}
+
+function getThemeIcon({ logo }) {
+  return fileURLToPath(new URL(`../../logos/${logo}`, import.meta.url));
 }
 
 function requireLibrary() {
@@ -96,7 +104,7 @@ function handle(channel, handler) {
 
 function registerHandlers() {
   handle('library:restore', async () => {
-    const { lastRoot } = await readSettings();
+    const { lastRoot } = settings;
     if (typeof lastRoot !== 'string') return null;
     try {
       return await openLibrary(lastRoot);
@@ -145,6 +153,11 @@ function registerHandlers() {
     });
     return canceled ? 0 : target.importFiles(id, folder, filePaths);
   });
+  handle('theme:set', async (id) => {
+    const theme = resolveTheme(id);
+    mainWindow.setIcon(getThemeIcon(theme));
+    await saveSettings({ theme: theme.id });
+  });
   handle('window:dirty', (dirty) => {
     isDirty = Boolean(dirty);
   });
@@ -173,7 +186,7 @@ function createWindow() {
     minHeight: 600,
     show: false,
     title: Title,
-    icon: fileURLToPath(new URL('../../logos/icon.png', import.meta.url)),
+    icon: getThemeIcon(resolveTheme(settings.theme)),
     backgroundColor: '#fbf6f1',
     webPreferences: {
       preload: fileURLToPath(new URL('../preload/preload.cjs', import.meta.url)),
@@ -225,13 +238,17 @@ if (app.requestSingleInstanceLock()) {
     mainWindow.focus();
   });
   app.on('window-all-closed', () => app.quit());
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    settings = await readSettings();
     app.setAppUserModelId('com.pitzuach.skill-editor');
     Menu.setApplicationMenu(null);
     lockDownSession();
     protocol.handle(
       Scheme,
-      createHandler(() => library),
+      createHandler({
+        getLibrary: () => library,
+        getTheme: () => resolveTheme(settings.theme),
+      }),
     );
     registerHandlers();
     createWindow();

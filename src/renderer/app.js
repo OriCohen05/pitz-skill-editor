@@ -11,6 +11,7 @@ import {
   validateSkill,
 } from '../shared/skill-format.js';
 import { Templates } from '../shared/templates.js';
+import { Themes } from '../shared/themes.js';
 import { byId, confirmDialog, element, openDialog, promptDialog, showToast } from './dom.js';
 import { renderPreview } from './preview.js';
 
@@ -580,6 +581,42 @@ async function removeFile() {
   showToast('הקובץ עבר לסל המיחזור');
 }
 
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme.id;
+  for (const image of document.querySelectorAll('[data-logo]')) image.src = `/logos/${theme.logo}`;
+}
+
+async function chooseTheme() {
+  const cards = Themes.map((theme) =>
+    element(
+      'button',
+      {
+        type: 'button',
+        className: 'theme-card',
+        'aria-pressed': String(theme.id === document.documentElement.dataset.theme),
+        onclick: async () => {
+          applyTheme(theme);
+          for (const [index, card] of cards.entries()) {
+            card.setAttribute('aria-pressed', String(Themes[index] === theme));
+          }
+          try {
+            await request('setTheme', theme.id);
+          } catch {
+            showToast('הבחירה לא נשמרה', 'error');
+          }
+        },
+      },
+      element('img', { src: `/logos/${theme.logo}`, alt: '' }),
+      element('span', { textContent: theme.label }),
+    ),
+  );
+  await openDialog({
+    title: 'ערכת צבעים',
+    content: [element('div', { className: 'theme-grid' }, ...cards)],
+    actions: [{ label: 'סגירה', value: 'close', kind: 'primary' }],
+  });
+}
+
 function applyFormat(name) {
   const editor = byId('body');
   const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
@@ -592,6 +629,8 @@ function bindEvents() {
     if (isDirty() && (await saveAll())) showToast('נשמר');
   });
   byId('open-library').onclick = action(openLibrary);
+  byId('themes').hidden = Themes.length < 2;
+  byId('themes').onclick = action(chooseTheme);
   byId('refresh').onclick = action(reload);
   byId('new-skill').onclick = action(createSkill);
   byId('welcome-action').onclick = action(() => (state.library ? createSkill() : openLibrary()));

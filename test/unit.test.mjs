@@ -13,6 +13,7 @@ import {
   validateSkill,
 } from '../src/shared/skill-format.js';
 import { Templates } from '../src/shared/templates.js';
+import { Themes } from '../src/shared/themes.js';
 
 const Valid = '---\nname: my-skill\ndescription: בודק דברים\n---\n\n# כותרת\n';
 const fieldsWithErrors = (raw, options = {}) =>
@@ -80,6 +81,31 @@ describe('format', () => {
     assert.equal(toLocalPath('../x.md'), null);
     assert.equal(toLocalPath('./a%20b.md#x'), 'a b.md');
   });
+});
+
+function contrast(first, second) {
+  const [a, b] = [first, second].map((color) => {
+    const [red, green, blue] = color
+      .match(/[0-9a-f]{2}/gi)
+      .map((part) => parseInt(part, 16) / 255)
+      .map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05;
+  });
+  return Math.max(a, b) / Math.min(a, b);
+}
+
+test('every theme has a logo and readable colors', async () => {
+  const css = await readFile(new URL('../src/renderer/themes.css', import.meta.url), 'utf8');
+  for (const { id, logo } of Themes) {
+    await access(new URL(`../logos/${logo}`, import.meta.url));
+    const [, block] = css.match(new RegExp(`\\[data-theme='${id}'\\] \\{([^}]*)\\}`));
+    const colors = Object.fromEntries(
+      [...block.matchAll(/--([a-z-]+): (#[0-9a-f]{6});/g)].map((match) => match.slice(1)),
+    );
+    assert.deepEqual(Object.keys(colors).sort(), ['brand', 'brand-strong', 'ink', 'shell']);
+    assert.ok(contrast(colors['brand-strong'], '#ffffff') >= 5, `${id} brand-strong`);
+    assert.ok(contrast(colors.ink, colors.shell) >= 4.5, `${id} ink`);
+  }
 });
 
 describe('library', () => {

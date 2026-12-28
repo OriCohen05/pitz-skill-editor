@@ -1,15 +1,16 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" data-theme="original">
   <head>
     <meta charset="utf-8" />
     <title>פיצוח – עורך Skills</title>
+    <link rel="stylesheet" href="/ui/themes.css" />
     <link rel="stylesheet" href="/ui/styles.css" />
     <script type="importmap">{"imports":{"yaml":"/vendor/yaml/index.js","marked":"/vendor/marked/marked.esm.js","dompurify":"/vendor/dompurify/purify.es.mjs"}}</script>
     <script type="module" src="/ui/app.js"></script>
   </head>
   <body>
     <header class="topbar">
-      <img class="logo" src="/logos/pitzuach_burnt-orange.png" alt="" />
+      <img class="logo" data-logo src="/logos/pitzuach_original.png" alt="" />
       <div class="brand">
         <h1>פיצוח</h1>
         <p>עורך Skills</p>
@@ -17,6 +18,7 @@
       <div class="root">
         <bdi id="root-path" class="path" dir="ltr"></bdi>
         <button id="refresh" class="button" type="button" hidden>רענון</button>
+        <button id="themes" class="button" type="button">ערכת צבעים</button>
         <button id="open-library" class="button" type="button">פתיחת תיקייה</button>
       </div>
     </header>
@@ -32,7 +34,7 @@
       </nav>
 
       <section id="welcome" class="welcome">
-        <img src="/logos/pitzuach_burnt-orange.png" alt="" />
+        <img data-logo src="/logos/pitzuach_original.png" alt="" />
         <h2 id="welcome-title">פותחים תיקייה ומתחילים</h2>
         <p id="welcome-text">בוחרים תיקייה, וכל ה-skills שבה יופיעו כאן.</p>
         <button id="welcome-action" class="button primary" type="button">פתיחת תיקייה</button>

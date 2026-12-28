@@ -1,15 +1,12 @@
 :root {
   color-scheme: light;
-  accent-color: #97462a;
-  --cream: #fbf6f1;
+  accent-color: var(--brand-strong);
+  --cream: color-mix(in srgb, var(--shell) 12%, white);
   --surface: #ffffff;
-  --tint: #f6e8db;
-  --line: #e5d3c3;
-  --ink: #3b1e18;
-  --muted: #7a5b4d;
-  --shell: #e9ab79;
-  --brand: #cb7445;
-  --brand-strong: #97462a;
+  --tint: color-mix(in srgb, var(--shell) 26%, white);
+  --selected: color-mix(in srgb, var(--shell) 52%, white);
+  --line: color-mix(in srgb, var(--ink) 18%, var(--cream));
+  --muted: color-mix(in srgb, var(--ink) 74%, white);
   --error: #b3261e;
   --warning: #9a5b00;
   --ok: #2f6b3c;
@@ -137,7 +134,7 @@ select {
 }
 
 .button.primary:hover:not(:disabled) {
-  background: #7d3922;
+  background: color-mix(in srgb, var(--brand-strong) 84%, black);
 }
 
 .button.danger {
@@ -225,7 +222,7 @@ textarea {
 }
 
 .skill-item[aria-current='true'] {
-  background: #f2d3b8;
+  background: var(--selected);
 }
 
 .skill-name {
@@ -592,7 +589,7 @@ h3.ok {
 }
 
 .file-list button[aria-current='true'] {
-  background: #f2d3b8;
+  background: var(--selected);
 }
 
 .file-main {
@@ -662,7 +659,7 @@ dialog[open] {
 }
 
 dialog::backdrop {
-  background: rgb(59 30 24 / 45%);
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
 }
 
 dialog h2 {
@@ -708,6 +705,35 @@ dialog h2 {
 
 .templates .muted {
   grid-column: 2;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.theme-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.theme-card img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+
+.theme-card[aria-pressed='true'] {
+  border-color: var(--brand-strong);
+  background: var(--tint);
+  font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {

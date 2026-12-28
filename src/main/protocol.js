@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Themes } from '../shared/themes.js';
 
 export const Scheme = 'app';
 export const AppOrigin = `${Scheme}://editor`;
@@ -51,16 +52,22 @@ function reply(body, type, extra = {}) {
   });
 }
 
-async function serveApp(pathname) {
+async function serveApp(pathname, theme) {
   const mount = Object.keys(Mounts).find((prefix) => pathname.startsWith(prefix));
   const type = MimeTypes[extname(pathname)];
   if (!mount || !type) return null;
   const base = join(ProjectRoot, Mounts[mount]);
   const target = join(base, pathname.slice(mount.length));
   if (!target.startsWith(base + sep)) return null;
-  const body = await readFile(target);
+  let body = await readFile(target);
+  if (type.startsWith('text/html')) {
+    body = body
+      .toString('utf8')
+      .replace(`data-theme="${Themes[0].id}"`, `data-theme="${theme.id}"`)
+      .replaceAll(`/logos/${Themes[0].logo}`, `/logos/${theme.logo}`);
+  }
   const extra = type.startsWith('text/html')
-    ? { 'Content-Security-Policy': getPolicy(body.toString('utf8').replace(/\r\n/g, '\n')) }
+    ? { 'Content-Security-Policy': getPolicy(body.replace(/\r\n/g, '\n')) }
     : {};
   return reply(body, type, extra);
 }
@@ -75,13 +82,13 @@ async function serveAsset(pathname, library) {
   });
 }
 
-export function createHandler(getLibrary) {
+export function createHandler({ getLibrary, getTheme }) {
   return async (request) => {
     const url = new URL(request.url);
     try {
       const response = url.pathname.startsWith('/asset/')
         ? await serveAsset(url.pathname, getLibrary())
-        : await serveApp(decodeURIComponent(url.pathname));
+        : await serveApp(decodeURIComponent(url.pathname), getTheme());
       return response ?? new Response(null, { status: 404 });
     } catch {
       return new Response(null, { status: 404 });
