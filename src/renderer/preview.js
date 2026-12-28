@@ -15,8 +15,9 @@ const SanitizeOptions = {
 function detectDirection(node, fallback) {
   const copy = node.cloneNode(true);
   for (const code of copy.querySelectorAll('pre,code')) code.remove();
-  const rtl = copy.textContent.match(/[\u0590-\u08ff]/g)?.length ?? 0;
-  const ltr = copy.textContent.match(/[a-z\u00c0-\u024f]/gi)?.length ?? 0;
+  const text = copy.textContent.replace(/\S*\w[./\\]\w\S*/g, '');
+  const rtl = text.match(/[\u0590-\u08ff]/g)?.length ?? 0;
+  const ltr = text.match(/[a-z\u00c0-\u024f]/gi)?.length ?? 0;
   if (rtl === ltr) return fallback;
   return rtl > ltr ? 'rtl' : 'ltr';
 }

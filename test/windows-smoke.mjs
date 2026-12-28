@@ -69,6 +69,11 @@ await page.keyboard.press('Control+s');
 await page.locator('#save:disabled').waitFor();
 assert.equal(await readFile(join(root, 'shared', 'style.md'), 'utf8'), '# חדש\r\n');
 await page.locator('.skill-item').click();
+await page.locator('#body').fill('style.md');
+await page.locator('#body').click({ position: { x: 30, y: 18 }, modifiers: ['Control'] });
+await dialog.getByRole('button', { name: 'Continue without saving', exact: true }).click();
+await page.locator('#file-title', { hasText: 'shared/style.md' }).waitFor();
+await page.locator('.skill-item').click();
 
 const connections = execFileSync(
   'powershell',

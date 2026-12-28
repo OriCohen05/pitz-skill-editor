@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, test } from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';
 import { Library } from '../src/main/library.js';
 import {
+  findReferencedFile,
+  getReferencesAt,
   readSkill,
   setSkillBody,
   setSkillField,
@@ -114,6 +116,25 @@ test('every interface text has a Hebrew translation', async () => {
   );
   const names = (text) => (text.match(/\{\w+\}/g) ?? []).sort();
   for (const [key, text] of Object.entries(Hebrew)) assert.deepEqual(names(text), names(key));
+});
+
+test('finds the file that is referenced at the cursor', () => {
+  const paths = ['a/SKILL.md', 'a/references/file.md', 'b/file.md', 'shared/my style.md', 'x.py'];
+  const open = (text, at, folder = 'a') =>
+    getReferencesAt(text, text.indexOf(at) + 1)
+      .map((reference) => findReferencedFile(reference, [folder, 'a'], paths))
+      .find(Boolean);
+  assert.equal(open("לקרוא את 'file.md' עכשיו", 'file'), 'a/references/file.md');
+  assert.equal(open('ראו file.md.', 'file'), 'a/references/file.md');
+  assert.equal(open('ראו ב-file.md', 'file'), 'a/references/file.md');
+  assert.equal(open('ראו "file.md"', 'file', 'b'), 'b/file.md');
+  assert.equal(open('[מדריך](references/file.md)', 'מדריך'), 'a/references/file.md');
+  assert.equal(open('`../shared/my style.md`', 'style'), 'shared/my style.md');
+  assert.equal(open('references\\FILE.md', 'FILE'), 'a/references/file.md');
+  assert.equal(open('שורה\nfile.md\nשורה', 'file'), 'a/references/file.md');
+  assert.equal(open('missing.md', 'missing'), undefined);
+  assert.equal(open('לקרוא file.md', 'לקרוא'), undefined);
+  assert.equal(open('https://example.com/file.md', 'example'), undefined);
 });
 
 test('every theme has a logo and readable colors', async () => {

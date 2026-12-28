@@ -426,6 +426,16 @@ textarea {
   gap: 4px;
 }
 
+.hint {
+  margin-inline: auto 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.editor.linked {
+  cursor: pointer;
+}
+
 .direction {
   display: flex;
   align-items: center;

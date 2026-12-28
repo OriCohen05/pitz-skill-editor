@@ -1,14 +1,15 @@
 import {
   DescriptionMaxLength,
+  findReferencedFile,
   getDescriptionProblem,
   getNameProblem,
+  getReferencesAt,
   NameMaxLength,
   isExternalLink,
   isMarkdownPath,
   joinPath,
   normalizeRelativePath,
   readSkill,
-  resolveLink,
   setSkillBody,
   setSkillField,
   validateSkill,
@@ -504,7 +505,7 @@ async function openDocument(path) {
 
 function findLinkedFile(href, base) {
   const { library, skill } = state;
-  const known = new Set(
+  const files = new Set(
     [
       ...library.entries,
       ...(skill?.files ?? []).map(({ path, type }) => ({ path: joinPath(skill.id, path), type })),
@@ -512,9 +513,34 @@ function findLinkedFile(href, base) {
       .filter(({ type }) => type === 'file')
       .map(({ path }) => path),
   );
-  return [base, getOwner()]
-    .map((folder) => resolveLink(folder, href))
-    .find((path) => path && known.has(path));
+  return findReferencedFile(href, [base, getOwner()], [...files]);
+}
+
+function getFileFolder() {
+  return joinPath(getOwner(), state.file.path.split('/').slice(0, -1).join('/'));
+}
+
+function bindReferences(editor, getBase) {
+  const find = (offset) => {
+    const references = getReferencesAt(editor.value, offset);
+    for (const reference of references) {
+      const path = findLinkedFile(reference, getBase());
+      if (path) return { path };
+    }
+    return { isMissing: references.some(isMarkdownPath) };
+  };
+  editor.onclick = (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    const { path, isMissing } = find(editor.selectionStart);
+    if (path) action(() => openPath(path))();
+    else if (isMissing) showToast(t('This file is not in the folder you opened'), 'error');
+  };
+  editor.onmousemove = (event) => {
+    const isActive = event.ctrlKey || event.metaKey;
+    const position = isActive && document.caretPositionFromPoint(event.clientX, event.clientY);
+    const isLink = position?.offsetNode === editor && Boolean(find(position.offset).path);
+    editor.classList.toggle('linked', isLink);
+  };
 }
 
 function showLibrary(library) {
@@ -838,12 +864,7 @@ function showPreviews() {
   if (skill && tab === 'edit') showPreview(byId('preview'), byId('body').value, skill.id);
   if (file?.kind === 'text' && isMarkdownPath(file.path) && (!skill || tab === 'files')) {
     const { status, body } = readSkill(file.text);
-    const folder = file.path.split('/').slice(0, -1).join('/');
-    showPreview(
-      byId('file-preview'),
-      status === 'ok' ? body : file.text,
-      joinPath(getOwner(), folder),
-    );
+    showPreview(byId('file-preview'), status === 'ok' ? body : file.text, getFileFolder());
   }
 }
 
@@ -899,6 +920,7 @@ async function showInfo() {
     [t('Libraries'), 'marked, DOMPurify, yaml, fflate'],
     [t('Privacy'), t('Works fully offline. Nothing leaves this computer.')],
     [t('Save'), 'Ctrl+S'],
+    [t('Open a referenced file'), t('Ctrl+click its name in the text')],
   ];
   await openDialog({
     title: t('Pitzuach Skill Editor'),
@@ -957,6 +979,9 @@ function bindEvents() {
     renderDirty();
     schedulePreviews();
   };
+  bindReferences(byId('body'), getOwner);
+  bindReferences(byId('source'), getOwner);
+  bindReferences(byId('file-text'), getFileFolder);
   byId('language').onclick = ({ target }) => {
     if (target.dataset.language) action(() => chooseLanguage(target.dataset.language))();
   };

@@ -1,4 +1,7 @@
 export const Hebrew = {
+  'Open a referenced file': 'פתיחת קובץ שמוזכר בטקסט',
+  'Ctrl+click its name in the text': 'Ctrl+לחיצה על שם הקובץ בטקסט',
+  'Ctrl+click a file name to open it': 'Ctrl+לחיצה על שם קובץ פותחת אותו',
   'Skills: {count} of {total}': 'skills: {count} מתוך {total}',
   'Files: {count}': 'קבצים: {count}',
   'Skills and files': 'skills וקבצים',

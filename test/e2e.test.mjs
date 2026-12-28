@@ -292,6 +292,45 @@ test('browses every file in the folder and edits the Markdown ones', async () =>
   await page.locator('#file-preview h1', { hasText: 'מדריך חדש' }).waitFor();
 });
 
+test('opens a referenced file with Ctrl+click in the text', async () => {
+  const title = page.locator('#file-title');
+  const clickText = async (selector, text, modifiers) => {
+    const editor = page.locator(selector);
+    const point = await editor.evaluate((node, text) => {
+      const box = node.getBoundingClientRect();
+      const target = node.value.indexOf(text) + 2;
+      for (let y = box.top + 4; y < box.bottom; y += 6) {
+        for (let x = box.left + 4; x < box.right; x += 3) {
+          if (document.caretPositionFromPoint(x, y)?.offset === target) {
+            return { x: x - box.left, y: y - box.top };
+          }
+        }
+      }
+    }, text);
+    await editor.click({ position: point, modifiers });
+  };
+  await page.locator('#tab-edit').click();
+  await page.locator('#body').fill("לקרוא את 'guide.md' ואז style.md וגם nope.md");
+  await page.locator('#preview p[dir=rtl]').waitFor();
+  await clickText('#body', 'guide.md', []);
+  assert.equal(await page.locator('#body').isVisible(), true);
+  await clickText('#body', 'nope.md', ['Control']);
+  await toast('not in the folder');
+  await clickText('#body', 'guide.md', ['Control']);
+  await title.filter({ hasText: 'references/guide.md' }).waitFor();
+  await page.locator('#tab-source').click();
+  await clickText('#source', 'guide.md', ['Control']);
+  await title.filter({ hasText: 'references/guide.md' }).waitFor();
+  await page.locator('#tab-edit').click();
+  await clickText('#body', 'style.md', ['Control']);
+  await dialogClick('Save');
+  await title.filter({ hasText: 'shared/style.md' }).waitFor();
+  await clickText('#file-text', 'README.md', ['Control']);
+  await title.filter({ hasText: 'README.md' }).waitFor();
+  await page.locator('.skill-item', { hasText: 'renamed-skill' }).click();
+  await shot('14-hint');
+});
+
 test('duplicates, searches and removes only after approval', async () => {
   await click('Duplicate');
   await dialogClick('Duplicate');

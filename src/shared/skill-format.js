@@ -151,6 +151,46 @@ export function resolveLink(folder, href) {
   }
 }
 
+const ReferencePatterns = [
+  /\[[^\]\n]*\]\(<?([^)>\n]+?)>?(?:\s+"[^"\n]*")?\)/g,
+  /`([^`\n]+)`/g,
+  /"([^"\n]+)"/g,
+  /'([^'\n]+)'/g,
+  /([^\s`'"“”‘’״׳()[\]{}<>|*,;:!?]+)/g,
+  /([\w.][\w.\\/-]*\.\w+)/g,
+];
+
+export function getReferencesAt(text, offset) {
+  const start = text.lastIndexOf('\n', offset - 1) + 1;
+  const end = text.indexOf('\n', offset);
+  const line = text.slice(start, end === -1 ? undefined : end);
+  const column = offset - start;
+  return ReferencePatterns.flatMap((pattern) =>
+    [...line.matchAll(pattern)]
+      .filter(({ 0: match, index }) => index <= column && column <= index + match.length)
+      .map(([, reference]) => reference.trim().replace(/\.+$/, '')),
+  );
+}
+
+export function findReferencedFile(href, folders, paths) {
+  const lookup = new Map(paths.map((path) => [path.toLowerCase(), path]));
+  for (const folder of folders) {
+    const exact = lookup.get(resolveLink(folder, href)?.toLowerCase());
+    if (exact) return exact;
+  }
+  const name = resolveLink('', href.replace(/^(?:\.{1,2}[\\/])+/, ''))?.toLowerCase();
+  if (!name?.includes('.')) return undefined;
+  const base = folders[0].split('/');
+  const getDistance = (path) => {
+    const parts = path.split('/').slice(0, -1);
+    const shared = parts.findIndex((part, index) => part !== base[index]);
+    return base.length + parts.length - 2 * (shared === -1 ? parts.length : shared);
+  };
+  return paths
+    .filter((path) => path.toLowerCase().endsWith(`/${name}`))
+    .toSorted((a, b) => getDistance(a) - getDistance(b) || a.localeCompare(b, 'en'))[0];
+}
+
 export function getLocalLinks(body) {
   const links = new Set();
   walkTokens(lexer(body), (token) => {
