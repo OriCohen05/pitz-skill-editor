@@ -385,7 +385,12 @@ function getParents() {
 async function createSkill() {
   if (!(await settleChanges())) return;
   const name = element('input', { dir: 'ltr', autocomplete: 'off', placeholder: 'my-skill' });
-  const description = element('textarea', { rows: 3, className: 'prose' });
+  const description = element('textarea', {
+    rows: 4,
+    className: 'prose',
+    placeholder:
+      'לדוגמה: מסכם פרוטוקולים של ישיבות לרשימת החלטות ומשימות. להשתמש כשמבקשים סיכום ישיבה, החלטות או משימות מפגישה, גם בלי המילה "פרוטוקול".',
+  });
   const parent = element(
     'select',
     { dir: 'ltr' },
@@ -428,7 +433,7 @@ async function createSkill() {
       element(
         'label',
         { className: 'field' },
-        element('span', {}, 'תיאור: מה ה-skill עושה ומתי להשתמש בו'),
+        element('span', {}, 'תיאור: מה ה-skill עושה, ובאילו בקשות להפעיל אותו'),
         description,
       ),
       element(

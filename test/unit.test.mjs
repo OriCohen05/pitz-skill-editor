@@ -106,7 +106,12 @@ describe('library', () => {
     for (const { id } of Templates) await create(`skill-${id}`, id);
     const { skills } = await library.list();
     assert.equal(skills.length, Templates.length);
-    assert.ok(skills.every((skill) => skill.errors === 0 && skill.warnings === 0));
+    assert.ok(
+      skills.every(
+        (skill) =>
+          skill.errors === 0 && skill.warnings === (skill.id === 'skill-best-practices' ? 1 : 0),
+      ),
+    );
     await assert.rejects(create('skill-blank'), { code: 'EEXIST' });
     await assert.rejects(create('../x'), { code: 'BAD_NAME' });
   });

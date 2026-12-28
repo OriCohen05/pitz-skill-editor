@@ -19,6 +19,7 @@ jobs:
       - run: cd release/win-unpacked && find . -type f | sort | xargs -d '\n' sha256sum
       - run: mv release/pitzuach-skill-editor.exe release/pitzuach-skill-editor.txt
       - run: sha256sum release/pitzuach-skill-editor.txt
+      - run: test "$(stat -c %s release/pitzuach-skill-editor.txt)" -lt 98000000
       - uses: actions/upload-artifact@v4
         with:
           name: pitzuach-skill-editor

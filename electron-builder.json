@@ -47,5 +47,6 @@
     "unpackDirName": false
   },
   "publish": null,
-  "afterPack": "build/after-pack.cjs"
+  "afterPack": "build/after-pack.cjs",
+  "compression": "maximum"
 }

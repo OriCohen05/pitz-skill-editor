@@ -24,6 +24,7 @@ let library = null;
 let isDirty = false;
 let canClose = false;
 
+app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-domain-reliability');

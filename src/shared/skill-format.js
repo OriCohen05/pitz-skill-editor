@@ -6,6 +6,7 @@ export const DescriptionMaxLength = 1024;
 export const CompatibilityMaxLength = 500;
 export const BodyMaxLines = 500;
 export const SkillFileName = 'SKILL.md';
+export const PlaceholderMark = '[להשלים:';
 
 const NamePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ReservedDeviceName = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
@@ -193,6 +194,10 @@ export function validateSkill({ raw, folderName, fileName = SkillFileName, files
       add('warning', 'body', 'אין הוראות בגוף הקובץ');
     } else if (skill.body.split('\n').length > BodyMaxLines) {
       add('warning', 'body', `יותר מ-${BodyMaxLines} שורות: כדאי להעביר פרטים לקבצים נלווים`);
+    }
+    const placeholders = skill.body.split(PlaceholderMark).length - 1;
+    if (placeholders > 0) {
+      add('warning', 'body', `נשארו מקומות להשלמה מהתבנית: ${placeholders}`);
     }
     if (files) {
       const known = new Set(files);
