@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('editor', {
   importFiles: call('file:import'),
   getInfo: call('app:info'),
   setTheme: call('theme:set'),
+  setLanguage: call('language:set'),
   setDirection: call('direction:set'),
   setDirty: call('window:dirty'),
   closeWindow: call('window:close'),

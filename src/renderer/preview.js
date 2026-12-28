@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
+import { t } from '../shared/i18n.js';
 import { toLocalPath } from '../shared/skill-format.js';
 import { element } from './dom.js';
 
@@ -31,7 +32,7 @@ export function renderPreview(target, body, skillId, direction) {
       image.replaceWith(
         element('span', {
           className: 'blocked',
-          textContent: `External image not loaded: ${source}`,
+          textContent: t('External image not loaded: {source}', { source }),
         }),
       );
     }

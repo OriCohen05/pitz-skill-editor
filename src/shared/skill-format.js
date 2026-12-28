@@ -1,5 +1,6 @@
 import { isMap, parseDocument } from 'yaml';
 import { lexer, walkTokens } from 'marked';
+import { t } from './i18n.js';
 
 export const NameMaxLength = 64;
 export const DescriptionMaxLength = 1024;
@@ -90,22 +91,26 @@ export function buildSkill({ name, description, body }) {
 }
 
 export function getNameProblem(name) {
-  if (name === undefined || name === null || name === '') return 'Name is missing';
-  if (typeof name !== 'string') return 'Name must be text';
-  if (name.length > NameMaxLength) return `Name is longer than ${NameMaxLength} characters`;
+  if (name === undefined || name === null || name === '') return t('Name is missing');
+  if (typeof name !== 'string') return t('Name must be text');
+  if (name.length > NameMaxLength)
+    return t('Name is longer than {NameMaxLength} characters', { NameMaxLength });
   if (!NamePattern.test(name)) {
-    return 'Use only lowercase English letters, digits and single hyphens between words';
+    return t('Use only lowercase English letters, digits and single hyphens between words');
   }
-  if (ReservedDeviceName.test(name)) return 'Windows reserves this name, so it cannot be a folder';
+  if (ReservedDeviceName.test(name))
+    return t('Windows reserves this name, so it cannot be a folder');
   return null;
 }
 
 export function getDescriptionProblem(description) {
-  if (description === undefined || description === null) return 'Description is missing';
-  if (typeof description !== 'string') return 'Description must be text';
-  if (description.trim() === '') return 'Description is missing';
+  if (description === undefined || description === null) return t('Description is missing');
+  if (typeof description !== 'string') return t('Description must be text');
+  if (description.trim() === '') return t('Description is missing');
   if (description.length > DescriptionMaxLength) {
-    return `Description is longer than ${DescriptionMaxLength} characters`;
+    return t('Description is longer than {DescriptionMaxLength} characters', {
+      DescriptionMaxLength,
+    });
   }
   return null;
 }
@@ -152,13 +157,18 @@ export function validateSkill({ raw, folderName, fileName = SkillFileName, files
   const skill = readSkill(raw);
 
   if (skill.status === 'missing') {
-    add('error', 'frontmatter', 'No frontmatter: the file must start with a --- line');
+    add('error', 'frontmatter', t('No frontmatter: the file must start with a --- line'));
   } else if (skill.status === 'unclosed') {
-    add('error', 'frontmatter', 'Frontmatter is not closed: add a --- line after the fields');
+    add('error', 'frontmatter', t('Frontmatter is not closed: add a --- line after the fields'));
   } else if (skill.status === 'not-map') {
-    add('error', 'frontmatter', 'Frontmatter must contain key: value fields');
+    add('error', 'frontmatter', t('Frontmatter must contain key: value fields'));
   } else if (skill.status === 'invalid') {
-    add('error', 'frontmatter', `Invalid YAML on line ${skill.line}`, skill.detail);
+    add(
+      'error',
+      'frontmatter',
+      t('Invalid YAML on line {line}', { line: skill.line }),
+      skill.detail,
+    );
   } else {
     const { name, description, compatibility, metadata, license } = skill.fields;
     const nameProblem = getNameProblem(name);
@@ -166,51 +176,67 @@ export function validateSkill({ raw, folderName, fileName = SkillFileName, files
     if (nameProblem) add('error', 'name', nameProblem);
     if (descriptionProblem) add('error', 'description', descriptionProblem);
     if (!nameProblem && folderName !== undefined && name !== folderName) {
-      add('error', 'folder', `Name does not match the folder name (${folderName})`);
+      add(
+        'error',
+        'folder',
+        t('Name does not match the folder name ({folderName})', { folderName }),
+      );
     }
     if (compatibility !== undefined) {
       if (typeof compatibility !== 'string' || compatibility.trim() === '') {
-        add('error', 'compatibility', 'compatibility must be non-empty text');
+        add('error', 'compatibility', t('compatibility must be non-empty text'));
       } else if (compatibility.length > CompatibilityMaxLength) {
         add(
           'error',
           'compatibility',
-          `compatibility is longer than ${CompatibilityMaxLength} characters`,
+          t('compatibility is longer than {CompatibilityMaxLength} characters', {
+            CompatibilityMaxLength,
+          }),
         );
       }
     }
     if (license !== undefined && typeof license !== 'string') {
-      add('error', 'license', 'license must be text');
+      add('error', 'license', t('license must be text'));
     }
     if (
       metadata !== undefined &&
       (metadata === null || typeof metadata !== 'object' || Array.isArray(metadata))
     ) {
-      add('error', 'metadata', 'metadata must contain key: value fields');
+      add('error', 'metadata', t('metadata must contain key: value fields'));
     }
   }
 
   if (fileName !== SkillFileName) {
-    add('warning', 'file', `The file must be named ${SkillFileName}, not ${fileName}`);
+    add(
+      'warning',
+      'file',
+      t('The file must be named {SkillFileName}, not {fileName}', { SkillFileName, fileName }),
+    );
   }
   if (skill.status !== 'unclosed') {
     if (skill.body.trim() === '') {
-      add('warning', 'body', 'The file has no instructions');
+      add('warning', 'body', t('The file has no instructions'));
     } else if (skill.body.split('\n').length > BodyMaxLines) {
       add(
         'warning',
         'body',
-        `More than ${BodyMaxLines} lines: consider moving details to separate files`,
+        t('More than {BodyMaxLines} lines: consider moving details to separate files', {
+          BodyMaxLines,
+        }),
       );
     }
     const placeholders = skill.body.split(PlaceholderMark).length - 1;
     if (placeholders > 0) {
-      add('warning', 'body', `Template placeholders left to fill in: ${placeholders}`);
+      add(
+        'warning',
+        'body',
+        t('Template placeholders left to fill in: {placeholders}', { placeholders }),
+      );
     }
     if (files) {
       const known = new Set(files);
       for (const link of getLocalLinks(skill.body)) {
-        if (!known.has(link)) add('warning', 'link', `Link to a missing file: ${link}`);
+        if (!known.has(link)) add('warning', 'link', t('Link to a missing file: {link}', { link }));
       }
     }
   }

@@ -11,6 +11,7 @@ import {
   validateSkill,
 } from '../shared/skill-format.js';
 import { Templates } from '../shared/templates.js';
+import { getLanguage, setLanguage, t } from '../shared/i18n.js';
 import { resolveTheme, Themes } from '../shared/themes.js';
 import { byId, confirmDialog, element, openDialog, promptDialog, showToast } from './dom.js';
 import { renderPreview } from './preview.js';
@@ -29,6 +30,7 @@ const FormatActions = {
 };
 
 const state = { library: null, skill: null, file: null, tab: 'edit' };
+const staticTexts = collectStaticTexts();
 let previewTimer;
 let isBusy = false;
 
@@ -48,7 +50,7 @@ function action(handler) {
       await handler(...args);
     } catch (error) {
       if (!(error instanceof RequestError)) console.error(error);
-      showToast(error instanceof RequestError ? error.message : 'Something went wrong', 'error');
+      showToast(error instanceof RequestError ? error.message : t('Something went wrong'), 'error');
     } finally {
       isBusy = false;
     }
@@ -61,7 +63,7 @@ const isDirty = () => isSkillDirty() || isFileDirty();
 
 function renderDirty() {
   const dirty = isDirty();
-  byId('dirty').textContent = dirty ? 'Unsaved changes' : '';
+  byId('dirty').textContent = dirty ? t('Unsaved changes') : '';
   byId('save').disabled = !dirty;
   window.editor.setDirty(dirty);
 }
@@ -82,13 +84,13 @@ function renderLibrary() {
   );
   byId('library-count').textContent = library
     ? query
-      ? `${visible.length} of ${all.length}`
-      : `${all.length} ${all.length === 1 ? 'skill' : 'skills'}`
+      ? t('{count} of {total}', { count: visible.length, total: all.length })
+      : t('Skills: {count}', { count: all.length })
     : '';
   byId('skill-list').replaceChildren(
     ...visible.map((skill) => {
       const status = skill.errors ? 'error' : skill.warnings ? 'warning' : 'ok';
-      const label = { error: 'Has errors', warning: 'Has warnings', ok: 'Valid' }[status];
+      const label = { error: t('Has errors'), warning: t('Has warnings'), ok: t('Valid') }[status];
       return element(
         'li',
         {},
@@ -106,14 +108,14 @@ function renderLibrary() {
           element('span', {
             className: 'skill-description',
             dir: 'auto',
-            textContent: skill.description || 'No description',
+            textContent: skill.description || t('No description'),
           }),
         ),
       );
     }),
   );
   if (library && visible.length === 0 && all.length > 0) {
-    byId('skill-list').append(element('li', { className: 'empty', textContent: 'No results' }));
+    byId('skill-list').append(element('li', { className: 'empty', textContent: t('No results') }));
   }
 }
 
@@ -128,16 +130,16 @@ function renderWorkspace() {
   }
   const isEmpty = library?.skills.length === 0;
   byId('welcome-title').textContent = !library
-    ? 'Open a folder to get started'
+    ? t('Open a folder to get started')
     : isEmpty
-      ? 'This folder has no skills yet'
-      : 'Select a skill from the list';
+      ? t('This folder has no skills yet')
+      : t('Select a skill from the list');
   byId('welcome-text').textContent = !library
-    ? 'Choose a folder and every skill in it will appear here.'
+    ? t('Choose a folder and every skill in it will appear here.')
     : isEmpty
-      ? 'Create the first one from a template.'
-      : 'Or create a new one from a template.';
-  byId('welcome-action').textContent = library ? 'New skill' : 'Open folder';
+      ? t('Create the first one from a template.')
+      : t('Or create a new one from a template.');
+  byId('welcome-action').textContent = library ? t('New skill') : t('Open folder');
 }
 
 function renderTab() {
@@ -178,7 +180,8 @@ function renderNotes(issues) {
     const issue = issues.find((item) => item.field === field);
     const note = byId(`${field}-note`);
     const input = byId(`field-${field}`);
-    note.textContent = issue?.message ?? `${input.value.length} of ${limit} characters`;
+    note.textContent =
+      issue?.message ?? t('{count} of {limit} characters', { count: input.value.length, limit });
     note.classList.toggle('error', Boolean(issue));
     input.setAttribute('aria-invalid', String(Boolean(issue)));
   }
@@ -196,8 +199,8 @@ function renderChecks() {
   const warnings = issues.length - errors;
   byId('checks-title').textContent =
     issues.length === 0
-      ? 'Structure is valid'
-      : `Structure check – errors: ${errors}, warnings: ${warnings}`;
+      ? t('Structure is valid')
+      : t('Structure check – errors: {errors}, warnings: {warnings}', { errors, warnings });
   byId('checks-title').className = errors ? 'error' : warnings ? 'warning' : 'ok';
   byId('checks-list').replaceChildren(
     ...issues.map((issue) => {
@@ -213,7 +216,7 @@ function renderChecks() {
           element('button', {
             type: 'button',
             className: 'button small',
-            textContent: 'Rename folder to match',
+            textContent: t('Rename folder to match'),
             onclick: action(renameFolder),
           }),
         );
@@ -259,10 +262,12 @@ function renderFiles() {
   byId('file-message').hidden = isText;
   if (isText) byId('file-text').value = file.text;
   byId('file-message').textContent = !file
-    ? 'Select a file from the list.'
+    ? t('Select a file from the list.')
     : file.kind === 'large'
-      ? 'This file is too large to edit here. It will be included in the export.'
-      : 'This is not a text file, so it cannot be edited here. It will be included in the export.';
+      ? t('This file is too large to edit here. It will be included in the export.')
+      : t(
+          'This is not a text file, so it cannot be edited here. It will be included in the export.',
+        );
 }
 
 async function refreshLibrary() {
@@ -287,9 +292,12 @@ async function writeWithConflictCheck(path, text, version) {
   const saved = await request('writeFile', state.skill.id, path, text, version);
   if (!saved.conflict) return saved.version;
   const overwrite = await confirmDialog({
-    title: 'File changed outside the editor',
-    text: `${path} was changed or deleted since you opened it. Saving will overwrite what is on disk now.`,
-    confirm: 'Overwrite',
+    title: t('File changed outside the editor'),
+    text: t(
+      '{path} was changed or deleted since you opened it. Saving will overwrite what is on disk now.',
+      { path },
+    ),
+    confirm: t('Overwrite'),
     kind: 'danger',
   });
   if (!overwrite) return null;
@@ -320,12 +328,12 @@ async function saveAll() {
 async function settleChanges() {
   if (!isDirty()) return true;
   const choice = await openDialog({
-    title: 'Unsaved changes',
-    content: [element('p', { textContent: 'Save them before continuing?' })],
+    title: t('Unsaved changes'),
+    content: [element('p', { textContent: t('Save them before continuing?') })],
     actions: [
-      { label: 'Cancel', value: 'cancel' },
-      { label: 'Continue without saving', value: 'discard', kind: 'danger' },
-      { label: 'Save', value: 'save', kind: 'primary' },
+      { label: t('Cancel'), value: 'cancel' },
+      { label: t('Continue without saving'), value: 'discard', kind: 'danger' },
+      { label: t('Save'), value: 'save', kind: 'primary' },
     ],
   });
   if (choice === 'save') return saveAll();
@@ -407,7 +415,7 @@ async function createSkill() {
   const templates = element(
     'fieldset',
     { className: 'templates' },
-    element('legend', { textContent: 'Template' }),
+    element('legend', { textContent: t('Template') }),
     ...Templates.map((template, index) =>
       element(
         'label',
@@ -425,12 +433,12 @@ async function createSkill() {
   );
   const note = element('p', { className: 'note error', role: 'alert' });
   const created = await openDialog({
-    title: 'New skill',
+    title: t('New skill'),
     content: [
       element(
         'label',
         { className: 'field' },
-        element('span', {}, 'Name (lowercase letters, digits, hyphens)'),
+        element('span', {}, t('Name (lowercase letters, digits, hyphens)')),
         name,
       ),
       element(
@@ -439,22 +447,22 @@ async function createSkill() {
         element(
           'span',
           {},
-          'Description: what the skill does and which requests should trigger it',
+          t('Description: what the skill does and which requests should trigger it'),
         ),
         description,
       ),
       element(
         'label',
         { className: 'field', hidden: parent.options.length === 1 },
-        element('span', {}, 'Location'),
+        element('span', {}, t('Location')),
         parent,
       ),
       templates,
       note,
     ],
     actions: [
-      { label: 'Cancel', value: 'cancel' },
-      { label: 'Create', value: 'submit', kind: 'primary' },
+      { label: t('Cancel'), value: 'cancel' },
+      { label: t('Create'), value: 'submit', kind: 'primary' },
     ],
     onSubmit: async () => {
       const values = { name: name.value.trim(), description: description.value.trim() };
@@ -467,7 +475,7 @@ async function createSkill() {
           id: await request('createSkill', { ...values, parent: parent.value, templateId }),
         };
       } catch (error) {
-        note.textContent = error instanceof RequestError ? error.message : 'Could not create it';
+        note.textContent = error instanceof RequestError ? error.message : t('Could not create it');
         return null;
       }
     },
@@ -484,10 +492,10 @@ async function duplicateSkill() {
   if (!(await settleChanges())) return;
   let copyId;
   const name = await promptDialog({
-    title: 'Duplicate skill',
-    label: 'Name for the copy',
+    title: t('Duplicate skill'),
+    label: t('Name for the copy'),
     value: `${state.skill.folderName}-copy`,
-    confirm: 'Duplicate',
+    confirm: t('Duplicate'),
     check: async (value) => {
       const problem = getNameProblem(value);
       if (problem) return problem;
@@ -495,7 +503,7 @@ async function duplicateSkill() {
         copyId = await request('duplicateSkill', state.skill.id, value);
         return null;
       } catch (error) {
-        return error instanceof RequestError ? error.message : 'Could not duplicate it';
+        return error instanceof RequestError ? error.message : t('Could not duplicate it');
       }
     },
   });
@@ -509,9 +517,9 @@ async function removeSkill() {
   const { skill } = state;
   const files = skill.files.filter((file) => file.type === 'file').length;
   const confirmed = await confirmDialog({
-    title: `Delete ${skill.folderName}?`,
-    text: `The whole folder (${files === 1 ? '1 file' : `${files} files`}) will move to the Recycle Bin.`,
-    confirm: 'Delete',
+    title: t('Delete {folderName}?', { folderName: skill.folderName }),
+    text: t('The whole folder will move to the Recycle Bin. Files: {files}', { files }),
+    confirm: t('Delete'),
     kind: 'danger',
   });
   if (!confirmed) return;
@@ -540,18 +548,18 @@ async function renameFolder() {
 async function createFile() {
   if (isFileDirty() && !(await settleChanges())) return;
   const path = await promptDialog({
-    title: 'New file',
-    label: 'Path inside the skill',
+    title: t('New file'),
+    label: t('Path inside the skill'),
     value: 'references/new-file.md',
-    confirm: 'Create',
+    confirm: t('Create'),
     check: async (value) => {
       const normalized = normalizeRelativePath(value);
-      if (!normalized) return 'Enter a path inside the skill';
+      if (!normalized) return t('Enter a path inside the skill');
       try {
         await request('createFile', state.skill.id, normalized);
         return null;
       } catch (error) {
-        return error instanceof RequestError ? error.message : 'Could not create it';
+        return error instanceof RequestError ? error.message : t('Could not create it');
       }
     },
   });
@@ -568,15 +576,15 @@ async function importFiles() {
   if (!count) return;
   await refreshFiles();
   await refreshLibrary();
-  showToast(count === 1 ? '1 file added' : `${count} files added`);
+  showToast(count === 1 ? t('1 file added') : t('{count} files added', { count }));
 }
 
 async function removeFile() {
   const { path } = state.file;
   const confirmed = await confirmDialog({
-    title: `Delete ${path}?`,
-    text: 'The file will move to the Recycle Bin.',
-    confirm: 'Delete',
+    title: t('Delete {path}?', { path }),
+    text: t('The file will move to the Recycle Bin.'),
+    confirm: t('Delete'),
     kind: 'danger',
   });
   if (!confirmed) return;
@@ -585,6 +593,41 @@ async function removeFile() {
   await refreshFiles();
   await refreshLibrary();
   showToast('File moved to the Recycle Bin');
+}
+
+function collectStaticTexts() {
+  const texts = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const source = node.data.trim().replace(/\s+/g, ' ');
+    if (source) texts.push(() => (node.data = node.data.replace(node.data.trim(), t(source))));
+  }
+  for (const name of ['title', 'placeholder', 'aria-label']) {
+    for (const node of document.querySelectorAll(`[${name}]`)) {
+      const source = node.getAttribute(name);
+      texts.push(() => node.setAttribute(name, t(source)));
+    }
+  }
+  return texts;
+}
+
+function showLanguage() {
+  const language = getLanguage();
+  document.documentElement.lang = language;
+  document.dir = language === 'he' ? 'rtl' : 'ltr';
+  for (const translate of staticTexts) translate();
+  for (const button of byId('language').children) {
+    button.setAttribute('aria-pressed', String(button.dataset.language === language));
+  }
+  renderLibrary();
+  renderWorkspace();
+}
+
+async function chooseLanguage(language) {
+  setLanguage(language);
+  showLanguage();
+  await request('setLanguage', language);
 }
 
 function getDirection() {
@@ -634,13 +677,13 @@ async function chooseTheme() {
         },
       },
       element('img', { src: `/logos/${theme.logo}`, alt: '' }),
-      element('span', { textContent: theme.label }),
+      element('span', { textContent: t(theme.label) }),
     ),
   );
   await openDialog({
-    title: 'Theme',
+    title: t('Theme'),
     content: [element('div', { className: 'theme-grid' }, ...cards)],
-    actions: [{ label: 'Close', value: 'close', kind: 'primary' }],
+    actions: [{ label: t('Close'), value: 'close', kind: 'primary' }],
   });
 }
 
@@ -648,16 +691,16 @@ async function showInfo() {
   const info = await request('getInfo');
   const { logo } = resolveTheme(document.documentElement.dataset.theme);
   const rows = [
-    ['Created by', 'Ori Cohen'],
-    ['Version', info.version],
-    ['Built on', `Electron ${info.electron}`],
-    ['Runtime', `Chromium ${info.chromium}, Node.js ${info.node}`],
-    ['Libraries', 'marked, DOMPurify, yaml, fflate'],
-    ['Privacy', 'Works fully offline. Nothing leaves this computer.'],
-    ['Save', 'Ctrl+S'],
+    [t('Created by'), t('Ori Cohen')],
+    [t('Version'), info.version],
+    [t('Built on'), `Electron ${info.electron}`],
+    [t('Runtime'), `Chromium ${info.chromium}, Node.js ${info.node}`],
+    [t('Libraries'), 'marked, DOMPurify, yaml, fflate'],
+    [t('Privacy'), t('Works fully offline. Nothing leaves this computer.')],
+    [t('Save'), 'Ctrl+S'],
   ];
   await openDialog({
-    title: 'Pitzuach Skill Editor',
+    title: t('Pitzuach Skill Editor'),
     content: [
       element('img', { className: 'info-logo', src: `/logos/${logo}`, alt: '' }),
       element(
@@ -669,7 +712,7 @@ async function showInfo() {
         ]),
       ),
     ],
-    actions: [{ label: 'Close', value: 'close', kind: 'primary' }],
+    actions: [{ label: t('Close'), value: 'close', kind: 'primary' }],
   });
 }
 
@@ -716,6 +759,9 @@ function bindEvents() {
     state.file.text = target.value;
     renderDirty();
   };
+  byId('language').onclick = ({ target }) => {
+    if (target.dataset.language) action(() => chooseLanguage(target.dataset.language))();
+  };
   byId('direction').onclick = ({ target }) => {
     if (target.dataset.direction) action(() => setDirection(target.dataset.direction))();
   };
@@ -730,7 +776,7 @@ function bindEvents() {
       renderTab();
     };
     tab.onkeydown = ({ key }) => {
-      const step = { ArrowLeft: -1, ArrowRight: 1 }[key];
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[key] * (document.dir === 'rtl' ? -1 : 1);
       if (!step) return;
       const next = tabs[(index + step + tabs.length) % tabs.length];
       next.click();
@@ -767,6 +813,8 @@ function bindEvents() {
 }
 
 bindEvents();
+setLanguage(document.documentElement.lang);
+showLanguage();
 showDirection();
 showLibrary(null);
 action(async () => {

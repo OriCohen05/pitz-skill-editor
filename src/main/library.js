@@ -24,6 +24,7 @@ import {
   SkillFileName,
   validateSkill,
 } from '../shared/skill-format.js';
+import { t } from '../shared/i18n.js';
 import { Templates } from '../shared/templates.js';
 
 const MaxScanDepth = 6;
@@ -88,7 +89,7 @@ function assertSegment(segment) {
     /[. ]$/.test(segment) ||
     /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(segment)
   ) {
-    throw new LibraryError('BAD_NAME', `Invalid name: ${segment || '(empty)'}`);
+    throw new LibraryError('BAD_NAME', t('Invalid name: {name}', { name: segment }));
   }
 }
 
@@ -128,7 +129,10 @@ async function walk(folder) {
     children.sort((a, b) => a.name.localeCompare(b.name, 'en'));
     for (const child of children) {
       if (entries.length >= MaxFiles) {
-        throw new LibraryError('TOO_MANY', `The folder has more than ${MaxFiles} files`);
+        throw new LibraryError(
+          'TOO_MANY',
+          t('The folder has more than {MaxFiles} files', { MaxFiles }),
+        );
       }
       const path = `${prefix}${child.name}`;
       if (child.isDirectory()) {
@@ -153,7 +157,7 @@ export class Library {
 
   async open() {
     const info = await stat(this.root);
-    if (!info.isDirectory()) throw new LibraryError('ENOTDIR', 'This path is not a folder');
+    if (!info.isDirectory()) throw new LibraryError('ENOTDIR', t('This path is not a folder'));
     this.realRoot = await realpath(this.root);
     return this;
   }
@@ -170,16 +174,16 @@ export class Library {
         segment.includes('\\') ||
         segment.includes('\0')
       ) {
-        throw new LibraryError('OUTSIDE', 'The path is outside the library');
+        throw new LibraryError('OUTSIDE', t('The path is outside the library'));
       }
     });
     const target = resolve(this.root, ...segments);
     if (!isInside(this.root, target))
-      throw new LibraryError('OUTSIDE', 'The path is outside the library');
+      throw new LibraryError('OUTSIDE', t('The path is outside the library'));
     let ancestor = target;
     while (!(await exists(ancestor))) ancestor = dirname(ancestor);
     if (!isInside(this.realRoot, await realpath(ancestor))) {
-      throw new LibraryError('OUTSIDE', 'The path is outside the library');
+      throw new LibraryError('OUTSIDE', t('The path is outside the library'));
     }
     return target;
   }
@@ -249,12 +253,12 @@ export class Library {
   async read(id) {
     const folder = await this.locate(id);
     const fileName = await this.findSkillFile(folder);
-    if (!fileName) throw new LibraryError('ENOENT', 'The folder has no SKILL.md file');
+    if (!fileName) throw new LibraryError('ENOENT', t('The folder has no SKILL.md file'));
     const file = await this.readText(id, fileName);
     if (file.kind !== 'text') {
       throw new LibraryError(
         'NOT_TEXT',
-        'SKILL.md is too large or is not UTF-8, so it was not opened',
+        t('SKILL.md is too large or is not UTF-8, so it was not opened'),
       );
     }
     return {
@@ -302,7 +306,7 @@ export class Library {
     const problem = getNameProblem(name) ?? getDescriptionProblem(description);
     if (problem) throw new LibraryError('BAD_NAME', problem);
     const template = Templates.find((item) => item.id === templateId);
-    if (!template) throw new LibraryError('BAD_TEMPLATE', 'Template not found');
+    if (!template) throw new LibraryError('BAD_TEMPLATE', t('Template not found'));
     const folder = await this.claimFolder(parent, name);
     const contents = {
       [SkillFileName]: buildSkill({ name, description, body: template.body }),
@@ -321,7 +325,7 @@ export class Library {
     if (await this.findSkillFile(await this.locate(parent))) {
       throw new LibraryError(
         'NESTED',
-        'A skill cannot be created inside another skill. Open the parent folder',
+        t('A skill cannot be created inside another skill. Open the parent folder'),
       );
     }
     const folder = await this.locate(parent, name);
@@ -329,7 +333,7 @@ export class Library {
       await mkdir(folder);
     } catch (error) {
       if (error.code === 'EEXIST') {
-        throw new LibraryError('EEXIST', `A folder named ${name} already exists`);
+        throw new LibraryError('EEXIST', t('A folder named {name} already exists', { name }));
       }
       throw error;
     }
@@ -338,7 +342,10 @@ export class Library {
 
   assertNotRoot(id) {
     if (id === RootId) {
-      throw new LibraryError('ROOT', 'This skill is the folder you opened. Open its parent folder');
+      throw new LibraryError(
+        'ROOT',
+        t('This skill is the folder you opened. Open its parent folder'),
+      );
     }
   }
 
@@ -372,7 +379,7 @@ export class Library {
     const target = join(dirname(source), name);
     const isCaseChange = basename(source).toLowerCase() === name.toLowerCase();
     if (!isCaseChange && (await exists(target))) {
-      throw new LibraryError('EEXIST', `A folder named ${name} already exists`);
+      throw new LibraryError('EEXIST', t('A folder named {name} already exists', { name }));
     }
     await rename(source, target);
     return toPosix(relative(this.root, target));
@@ -387,7 +394,7 @@ export class Library {
     path.split('/').forEach(assertSegment);
     const target = await this.locate(id, path);
     if (await exists(target))
-      throw new LibraryError('EEXIST', `A file named ${path} already exists`);
+      throw new LibraryError('EEXIST', t('A file named {path} already exists', { path }));
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, '', { flag: 'wx' });
   }
@@ -397,7 +404,7 @@ export class Library {
     const names = sources.map((source) => basename(source));
     for (const name of names) {
       if (await exists(join(target, name))) {
-        throw new LibraryError('EEXIST', `A file named ${name} already exists`);
+        throw new LibraryError('EEXIST', t('A file named {name} already exists', { name }));
       }
     }
     await mkdir(target, { recursive: true });
@@ -412,7 +419,7 @@ export class Library {
     if (path === '' || path === (await this.findSkillFile(folder))) {
       throw new LibraryError(
         'PROTECTED',
-        'SKILL.md cannot be deleted on its own. Delete the whole skill instead',
+        t('SKILL.md cannot be deleted on its own. Delete the whole skill instead'),
       );
     }
     await this.trash(await this.locate(id, path));
@@ -424,7 +431,7 @@ export class Library {
     const entries = await walk(folder);
     const total = entries.reduce((sum, entry) => sum + entry.size, 0);
     if (total > MaxExportBytes)
-      throw new LibraryError('TOO_LARGE', 'The skill is larger than 500 MB');
+      throw new LibraryError('TOO_LARGE', t('The skill is larger than 500 MB'));
     const contents = {};
     for (const entry of entries) {
       const path = `${folderName}/${entry.path}`;

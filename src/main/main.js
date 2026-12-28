@@ -1,12 +1,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 import { Library, LibraryError } from './library.js';
+import { getLanguage, setLanguage, t } from '../shared/i18n.js';
 import { resolveDirection, resolveTheme } from '../shared/themes.js';
 import { AppOrigin, createHandler, Scheme } from './protocol.js';
 
-const Title = 'Pitzuach – Skill Editor';
 const SystemErrors = {
   ENOENT: 'The file or folder no longer exists',
   ENOTDIR: 'This path is not a folder',
@@ -63,7 +63,7 @@ async function trash(path) {
     await shell.trashItem(path);
   } catch (error) {
     console.error(error);
-    throw new LibraryError('TRASH', 'Could not move to the Recycle Bin, so nothing was deleted');
+    throw new LibraryError('TRASH', t('Could not move to the Recycle Bin, so nothing was deleted'));
   }
 }
 
@@ -71,8 +71,17 @@ async function openLibrary(root) {
   library = await new Library(root, { trash }).open();
   const listing = await library.list();
   await saveSettings({ lastRoot: root });
-  mainWindow.setTitle(`${listing.rootName} – ${Title}`);
+  updateTitle();
   return listing;
+}
+
+function getTitle() {
+  const name = t('Pitzuach – Skill Editor');
+  return library ? `${basename(library.root) || library.root} – ${name}` : name;
+}
+
+function updateTitle() {
+  mainWindow.setTitle(getTitle());
 }
 
 function getThemeIcon({ logo }) {
@@ -80,14 +89,14 @@ function getThemeIcon({ logo }) {
 }
 
 function requireLibrary() {
-  if (!library) throw new LibraryError('NO_LIBRARY', 'Open a folder first');
+  if (!library) throw new LibraryError('NO_LIBRARY', t('Open a folder first'));
   return library;
 }
 
 function handle(channel, handler) {
   ipcMain.handle(channel, async (event, ...args) => {
     if (!event.senderFrame?.url.startsWith(`${AppOrigin}/ui/`)) {
-      return { ok: false, code: 'DENIED', message: 'The request was blocked' };
+      return { ok: false, code: 'DENIED', message: t('The request was blocked') };
     }
     try {
       return { ok: true, value: await handler(...args) };
@@ -96,7 +105,7 @@ function handle(channel, handler) {
       const message =
         error instanceof LibraryError
           ? error.message
-          : (SystemErrors[error.code] ?? 'Something went wrong');
+          : t(SystemErrors[error.code] ?? 'Something went wrong');
       return { ok: false, code: error.code ?? 'UNKNOWN', message };
     }
   });
@@ -115,7 +124,7 @@ function registerHandlers() {
   });
   handle('library:choose', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
-      title: 'Open a skills folder',
+      title: t('Open a skills folder'),
       defaultPath: library?.root,
       properties: ['openDirectory', 'createDirectory'],
     });
@@ -130,7 +139,7 @@ function registerHandlers() {
   handle('skill:export', async (id) => {
     const source = requireLibrary();
     const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
-      title: 'Export zip',
+      title: t('Export zip'),
       defaultPath: `${source.folderNameOf(id)}.zip`,
       filters: [{ name: 'ZIP', extensions: ['zip'] }],
     });
@@ -148,7 +157,7 @@ function registerHandlers() {
   handle('file:import', async (id, folder) => {
     const target = requireLibrary();
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
-      title: 'Add files',
+      title: t('Add files'),
       properties: ['openFile', 'multiSelections'],
     });
     return canceled ? 0 : target.importFiles(id, folder, filePaths);
@@ -163,6 +172,11 @@ function registerHandlers() {
     const theme = resolveTheme(id);
     mainWindow.setIcon(getThemeIcon(theme));
     await saveSettings({ theme: theme.id });
+  });
+  handle('language:set', (language) => {
+    setLanguage(language);
+    updateTitle();
+    return saveSettings({ language: getLanguage() });
   });
   handle('direction:set', (direction) => saveSettings({ direction: resolveDirection(direction) }));
   handle('window:dirty', (dirty) => {
@@ -192,7 +206,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 600,
     show: false,
-    title: Title,
+    title: getTitle(),
     icon: getThemeIcon(resolveTheme(settings.theme)),
     backgroundColor: '#fbf6f1',
     webPreferences: {
@@ -212,18 +226,18 @@ function createWindow() {
   webContents.on('render-process-gone', (_event, { reason }) => {
     if (reason === 'clean-exit') return;
     canClose = true;
-    dialog.showErrorBox(Title, 'The window crashed. Please start the app again.');
+    dialog.showErrorBox(getTitle(), t('The window crashed. Please start the app again.'));
     app.quit();
   });
   webContents.on('context-menu', (_event, { isEditable, editFlags, selectionText }) => {
     if (!isEditable && !selectionText) return;
     Menu.buildFromTemplate([
-      { label: 'Undo', role: 'undo', visible: isEditable, enabled: editFlags.canUndo },
+      { label: t('Undo'), role: 'undo', visible: isEditable, enabled: editFlags.canUndo },
       { type: 'separator', visible: isEditable },
-      { label: 'Cut', role: 'cut', visible: isEditable, enabled: editFlags.canCut },
-      { label: 'Copy', role: 'copy', enabled: editFlags.canCopy },
-      { label: 'Paste', role: 'paste', visible: isEditable, enabled: editFlags.canPaste },
-      { label: 'Select all', role: 'selectAll' },
+      { label: t('Cut'), role: 'cut', visible: isEditable, enabled: editFlags.canCut },
+      { label: t('Copy'), role: 'copy', enabled: editFlags.canCopy },
+      { label: t('Paste'), role: 'paste', visible: isEditable, enabled: editFlags.canPaste },
+      { label: t('Select all'), role: 'selectAll' },
     ]).popup({ window: mainWindow });
   });
   mainWindow.once('ready-to-show', () => mainWindow.show());
@@ -247,6 +261,7 @@ if (app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => {
     settings = await readSettings();
+    setLanguage(settings.language);
     app.setAppUserModelId('com.pitzuach.skill-editor');
     Menu.setApplicationMenu(null);
     lockDownSession();
@@ -255,6 +270,7 @@ if (app.requestSingleInstanceLock()) {
       createHandler({
         getLibrary: () => library,
         getDirection: () => resolveDirection(settings.direction),
+        getLanguage,
         getTheme: () => resolveTheme(settings.theme),
       }),
     );

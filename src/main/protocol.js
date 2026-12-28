@@ -52,7 +52,7 @@ function reply(body, type, extra = {}) {
   });
 }
 
-async function serveApp(pathname, { theme, direction }) {
+async function serveApp(pathname, { theme, direction, language }) {
   const mount = Object.keys(Mounts).find((prefix) => pathname.startsWith(prefix));
   const type = MimeTypes[extname(pathname)];
   if (!mount || !type) return null;
@@ -64,6 +64,10 @@ async function serveApp(pathname, { theme, direction }) {
     body = body
       .toString('utf8')
       .replace(`data-theme="${Themes[0].id}"`, `data-theme="${theme.id}"`)
+      .replace(
+        'lang="en" dir="ltr"',
+        `lang="${language}" dir="${language === 'he' ? 'rtl' : 'ltr'}"`,
+      )
       .replace('data-direction="auto"', `data-direction="${direction}"`)
       .replaceAll(`/logos/${Themes[0].logo}`, `/logos/${theme.logo}`);
   }
@@ -83,7 +87,7 @@ async function serveAsset(pathname, library) {
   });
 }
 
-export function createHandler({ getLibrary, getTheme, getDirection }) {
+export function createHandler({ getLibrary, getTheme, getDirection, getLanguage }) {
   return async (request) => {
     const url = new URL(request.url);
     try {
@@ -92,6 +96,7 @@ export function createHandler({ getLibrary, getTheme, getDirection }) {
         : await serveApp(decodeURIComponent(url.pathname), {
             theme: getTheme(),
             direction: getDirection(),
+            language: getLanguage(),
           });
       return response ?? new Response(null, { status: 404 });
     } catch {

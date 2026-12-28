@@ -13,6 +13,7 @@ import {
   validateSkill,
 } from '../src/shared/skill-format.js';
 import { Templates } from '../src/shared/templates.js';
+import { Hebrew } from '../src/shared/i18n.js';
 import { Themes } from '../src/shared/themes.js';
 
 const Valid = '---\nname: my-skill\ndescription: בודק דברים\n---\n\n# כותרת\n';
@@ -93,6 +94,26 @@ function contrast(first, second) {
   });
   return Math.max(a, b) / Math.min(a, b);
 }
+
+test('every interface text has a Hebrew translation', async () => {
+  const paths = ['main/main.js', 'main/library.js', 'shared/skill-format.js'];
+  paths.push('renderer/app.js', 'renderer/dom.js', 'renderer/preview.js');
+  const keys = Themes.map((theme) => theme.label);
+  for (const path of paths) {
+    const code = await readFile(new URL(`../src/${path}`, import.meta.url), 'utf8');
+    keys.push(...[...code.matchAll(/\bt\(\s*'([^']+)'/g)].map((match) => match[1]));
+  }
+  const main = await readFile(new URL('../src/main/main.js', import.meta.url), 'utf8');
+  const errors = main.match(/const SystemErrors = \{([\s\S]*?)\};/)[1];
+  keys.push(...[...errors.matchAll(/'([^']+)'/g)].map((match) => match[1]));
+  assert.ok(keys.length > 100);
+  assert.deepEqual(
+    keys.filter((key) => !Hebrew[key]),
+    [],
+  );
+  const names = (text) => (text.match(/\{\w+\}/g) ?? []).sort();
+  for (const [key, text] of Object.entries(Hebrew)) assert.deepEqual(names(text), names(key));
+});
 
 test('every theme has a logo and readable colors', async () => {
   const css = await readFile(new URL('../src/renderer/themes.css', import.meta.url), 'utf8');

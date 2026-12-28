@@ -164,6 +164,26 @@ test('handles mixed Hebrew and English text', async () => {
   await dialogClick('Close');
 });
 
+test('switches the whole interface between English and Hebrew', async () => {
+  const visibleText = () => page.locator('body').innerText();
+  await click('עברית');
+  assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
+  const hebrew = (await visibleText()).replace(/English|Electron|Skills?|SKILL\.md|RTL|LTR/gi, '');
+  assert.doesNotMatch(
+    hebrew,
+    /\b(Open|Save|Delete|Files|Theme|Info|Text|Live|Structure|Created)\b/,
+  );
+  assert.match(hebrew, /אורי כהן/);
+  const title = () =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle());
+  assert.match(await title(), /פיצוח/);
+  await shot('11-hebrew');
+  await click('English');
+  assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
+  assert.match(await visibleText(), /Created by Ori Cohen/);
+  assert.match(await title(), /Pitzuach/);
+});
+
 test('formats the selection and keeps undo', async () => {
   const body = page.locator('#body');
   const original = await body.inputValue();

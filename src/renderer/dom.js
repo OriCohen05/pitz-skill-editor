@@ -1,3 +1,5 @@
+import { t } from '../shared/i18n.js';
+
 export function byId(id) {
   return document.getElementById(id);
 }
@@ -66,7 +68,7 @@ export function confirmDialog({ title, text, confirm, kind = 'primary' }) {
     title,
     content: [element('p', { textContent: text })],
     actions: [
-      { label: 'Cancel', value: 'cancel' },
+      { label: t('Cancel'), value: 'cancel' },
       { label: confirm, value: 'confirm', kind },
     ],
   }).then((value) => value === 'confirm');
@@ -79,7 +81,7 @@ export function promptDialog({ title, label, value = '', confirm, check }) {
     title,
     content: [element('label', { className: 'field' }, element('span', {}, label), input, note)],
     actions: [
-      { label: 'Cancel', value: 'cancel' },
+      { label: t('Cancel'), value: 'cancel' },
       { label: confirm, value: 'submit', kind: 'primary' },
     ],
     onSubmit: async () => {

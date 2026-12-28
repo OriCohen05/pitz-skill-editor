@@ -1,0 +1,211 @@
+export const Hebrew = {
+  '{path} was changed or deleted since you opened it. Saving will overwrite what is on disk now.':
+    '{path} השתנה או נמחק מאז שנפתח. שמירה תדרוס את מה שיש עכשיו בדיסק.',
+  'This is not a text file, so it cannot be edited here. It will be included in the export.':
+    'זה לא קובץ טקסט, ולכן אי אפשר לערוך אותו כאן. הוא ייכלל בייצוא.',
+  'Use only lowercase English letters, digits and single hyphens between words':
+    'בשם מותר להשתמש רק באותיות אנגליות קטנות, ספרות ומקף בודד בין מילים',
+  'More than {BodyMaxLines} lines: consider moving details to separate files':
+    'יותר מ-{BodyMaxLines} שורות: כדאי להעביר פרטים לקבצים נלווים',
+  'This file is too large to edit here. It will be included in the export.':
+    'הקובץ גדול מדי לעריכה כאן. הוא ייכלל בייצוא.',
+  'A skill cannot be created inside another skill. Open the parent folder':
+    'אי אפשר ליצור skill בתוך skill אחר. צריך לפתוח את תיקיית האב',
+  'SKILL.md cannot be deleted on its own. Delete the whole skill instead':
+    'אי אפשר למחוק את SKILL.md. אפשר למחוק את ה-skill כולו',
+  'Description: what the skill does and which requests should trigger it':
+    'תיאור: מה ה-skill עושה, ובאילו בקשות להפעיל אותו',
+  'compatibility is longer than {CompatibilityMaxLength} characters':
+    'השדה compatibility ארוך מ-{CompatibilityMaxLength} תווים',
+  'Description is longer than {DescriptionMaxLength} characters':
+    'התיאור ארוך מ-{DescriptionMaxLength} תווים',
+  'SKILL.md is too large or is not UTF-8, so it was not opened':
+    'קובץ ה-SKILL.md גדול מדי או לא בקידוד UTF-8, ולכן לא נפתח',
+  'This skill is the folder you opened. Open its parent folder':
+    'ה-skill הזה הוא התיקייה שפתחת. צריך לפתוח את תיקיית האב',
+  'The file is locked, or you have no permission to change it':
+    'הקובץ נעול או שאין הרשאה לשנות אותו',
+  'Frontmatter is not closed: add a --- line after the fields':
+    'ה-frontmatter לא נסגר: חסרה שורת --- אחרי השדות',
+  'Structure check – errors: {errors}, warnings: {warnings}':
+    'בדיקת מבנה – שגיאות: {errors}, אזהרות: {warnings}',
+  'Could not move to the Recycle Bin, so nothing was deleted':
+    'לא הצלחתי להעביר לסל המיחזור, ולכן לא נמחק כלום',
+  'The file must be named {SkillFileName}, not {fileName}':
+    'שם הקובץ צריך להיות {SkillFileName}, ולא {fileName}',
+  'Choose a folder and every skill in it will appear here.':
+    'בוחרים תיקייה, וכל ה-skills שבה יופיעו כאן.',
+  'Template placeholders left to fill in: {placeholders}':
+    'נשארו מקומות להשלמה מהתבנית: {placeholders}',
+  'Windows reserves this name, so it cannot be a folder':
+    'השם שמור ל-Windows ולא יכול לשמש כתיקייה',
+  'No frontmatter: the file must start with a --- line':
+    'אין frontmatter: הקובץ צריך להתחיל בשורה ---',
+  'Name does not match the folder name ({folderName})': 'השם שונה משם התיקייה ({folderName})',
+  'The window crashed. Please start the app again.': 'החלון קרס. צריך להפעיל את התוכנה מחדש.',
+  'Name is longer than {NameMaxLength} characters': 'השם ארוך מ-{NameMaxLength} תווים',
+  'A file or folder with this name already exists': 'כבר קיים קובץ או תיקייה בשם הזה',
+  '{count} of {limit} characters': '{count} מתוך {limit} תווים',
+  'No permission to access the file or folder': 'אין הרשאה לקובץ או לתיקייה',
+  'The folder has more than {MaxFiles} files': 'יש בתיקייה יותר מ-{MaxFiles} קבצים',
+  'Frontmatter must contain key: value fields': 'ה-frontmatter צריך להכיל שדות בצורה key: value',
+  'External links do not open from the editor': 'קישורים חיצוניים לא נפתחים מהעורך',
+  'Name (lowercase letters, digits, hyphens)': 'שם (אנגלית, ספרות ומקפים)',
+  'metadata must contain key: value fields': 'השדה metadata חייב להכיל שדות בצורה key: value',
+  'The file will move to the Recycle Bin.': 'הקובץ יעבור לסל המיחזור.',
+  'A folder named {name} already exists': 'כבר קיימת תיקייה בשם {name}',
+  'Create the first one from a template.': 'אפשר ליצור את הראשון מתבנית מוכנה.',
+  'compatibility must be non-empty text': 'השדה compatibility חייב להיות טקסט לא ריק',
+  'Or create a new one from a template.': 'או יוצרים אחד חדש מתבנית.',
+  'External image not loaded: {source}': 'תמונה חיצונית לא נטענת: {source}',
+  'The file or folder no longer exists': 'הקובץ או התיקייה כבר לא קיימים',
+  'The file is open in another program': 'הקובץ פתוח בתוכנה אחרת',
+  'A file named {path} already exists': 'כבר קיים קובץ בשם {path}',
+  'A file named {name} already exists': 'כבר קיים קובץ בשם {name}',
+  'Invalid YAML on line {line}': 'YAML לא תקין בשורה {line}',
+  '{count} of {total}': '{count} מתוך {total}',
+  'The path is outside the library': 'הנתיב מחוץ לספרייה',
+  'The folder has no SKILL.md file': 'אין בתיקייה קובץ SKILL.md',
+  'The skill is larger than 500 MB': 'ה-skill גדול מ-500MB',
+  'Link to a missing file: {link}': 'קישור לקובץ שלא קיים: {link}',
+  'File changed outside the editor': 'הקובץ השתנה מחוץ לעורך',
+  'Skill moved to the Recycle Bin': 'ה-skill עבר לסל המיחזור',
+  'This folder has no skills yet': 'אין עדיין skills בתיקייה הזאת',
+  'Enter a path inside the skill': 'צריך לכתוב נתיב בתוך ה-skill',
+  'File moved to the Recycle Bin': 'הקובץ עבר לסל המיחזור',
+  'The file has no instructions': 'אין הוראות בגוף הקובץ',
+  'Open a folder to get started': 'פותחים תיקייה ומתחילים',
+  'Select a skill from the list': 'בוחרים skill מהרשימה',
+  'Select a file from the list.': 'בוחרים קובץ מהרשימה.',
+  'Save them before continuing?': 'לשמור אותם לפני שממשיכים?',
+  'Delete {folderName}?': 'למחוק את {folderName}?',
+  'This path is not a folder': 'הנתיב הזה הוא לא תיקייה',
+  'Your choice was not saved': 'הבחירה לא נשמרה',
+  'Description must be text': 'התיאור (description) חייב להיות טקסט',
+  'The folder is read-only': 'התיקייה פתוחה לקריאה בלבד',
+  'The request was blocked': 'הבקשה נחסמה',
+  'Continue without saving': 'להמשיך בלי לשמור',
+  'Description is missing': 'חסר תיאור (description)',
+  'Rename folder to match': 'שינוי שם התיקייה בהתאם',
+  'Could not duplicate it': 'השכפול נכשל',
+  'Not enough disk space': 'אין מספיק מקום בדיסק',
+  'Path inside the skill': 'נתיב בתוך ה-skill',
+  'The path is too long': 'הנתיב ארוך מדי',
+  'Something went wrong': 'הפעולה נכשלה',
+  'Open a skills folder': 'פתיחת תיקיית skills',
+  'license must be text': 'השדה license חייב להיות טקסט',
+  '{count} files added': 'נוספו {count} קבצים',
+  'Open a folder first': 'צריך לפתוח תיקייה קודם',
+  'Could not create it': 'היצירה נכשלה',
+  'Template not found': 'התבנית לא נמצאה',
+  'Structure is valid': 'המבנה תקין',
+  'Name must be text': 'השם (name) חייב להיות טקסט',
+  'Name for the copy': 'שם לעותק',
+  'Name is missing': 'חסר שם (name)',
+  'Unsaved changes': 'יש שינויים שלא נשמרו',
+  'Duplicate skill': 'שכפול skill',
+  'Delete {path}?': 'למחוק את {path}?',
+  'No description': 'בלי תיאור',
+  'Folder renamed': 'שם התיקייה עודכן',
+  'Navy & Copper': 'נייבי ונחושת',
+  'Skill created': 'ה-skill נוצר',
+  'Burnt Orange': 'כתום שרוף',
+  'Has warnings': 'יש אזהרות',
+  'Copy created': 'נוצר עותק',
+  'Zip exported': 'קובץ ה-zip נשמר',
+  '1 file added': 'נוסף קובץ אחד',
+  'Open folder': 'פתיחת תיקייה',
+  'Export zip': 'ייצוא ל-zip',
+  'Select all': 'בחירת הכול',
+  'Has errors': 'יש שגיאות',
+  'No results': 'אין תוצאות',
+  'Add files': 'הוספת קבצים',
+  'Liel Mode': 'ליאל מוד',
+  'New skill': 'skill חדש',
+  Overwrite: 'לדרוס ולשמור',
+  Duplicate: 'שכפול',
+  Original: 'מקורי',
+  Template: 'תבנית',
+  Location: 'מיקום',
+  'New file': 'קובץ חדש',
+  Walnut: 'אגוז',
+  Petrol: 'פטרול',
+  Cobalt: 'קובלט',
+  Cancel: 'ביטול',
+  Create: 'יצירה',
+  Delete: 'מחיקה',
+  Paste: 'הדבקה',
+  Valid: 'תקין',
+  Theme: 'ערכת צבעים',
+  Close: 'סגירה',
+  Saved: 'נשמר',
+  Undo: 'ביטול פעולה',
+  Copy: 'העתקה',
+  Plum: 'שזיף',
+  Save: 'שמירה',
+  Cut: 'גזירה',
+  'Pitzuach – Skill Editor': 'פיצוח – עורך Skills',
+  'Pitzuach Skill Editor': 'עורך ה-Skills של פיצוח',
+  Pitzuach: 'פיצוח',
+  'Skill Editor': 'עורך Skills',
+  'Invalid name: {name}': 'שם לא חוקי: {name}',
+  'The whole folder will move to the Recycle Bin. Files: {files}':
+    'התיקייה כולה תעבור לסל המיחזור. מספר קבצים: {files}',
+  'Skills: {count}': 'סה״כ {count}',
+  'Created by': 'נוצר על ידי',
+  Version: 'גרסה',
+  'Built on': 'מבוסס על',
+  Runtime: 'סביבת הרצה',
+  Libraries: 'ספריות',
+  Privacy: 'פרטיות',
+  'Works fully offline. Nothing leaves this computer.':
+    'עובד בלי אינטרנט. שום מידע לא יוצא מהמחשב.',
+  'Created by Ori Cohen · Built on Electron': 'נוצר על ידי אורי כהן · מבוסס על Electron',
+  'Ori Cohen': 'אורי כהן',
+  Refresh: 'רענון',
+  Info: 'מידע',
+  'Skill library': 'ספריית skills',
+  'Search name or description': 'חיפוש לפי שם או תיאור',
+  'Search skills': 'חיפוש skills',
+  Views: 'תצוגות',
+  Edit: 'עריכה',
+  'Full file': 'קובץ מלא',
+  Files: 'קבצים',
+  'The frontmatter is invalid, so the form is locked. Fix it in the "Full file" tab.':
+    'ה-frontmatter לא תקין, ולכן הטופס נעול. אפשר לתקן אותו בלשונית "קובץ מלא".',
+  Name: 'שם',
+  Description: 'תיאור',
+  Instructions: 'הוראות',
+  'Text formatting': 'עיצוב טקסט',
+  Heading: 'כותרת',
+  Bold: 'מודגש',
+  List: 'רשימה',
+  Code: 'קוד',
+  Link: 'קישור',
+  'Live preview': 'תצוגה חיה',
+  'Add from computer': 'הוספה מהמחשב',
+  'Delete file': 'מחיקת קובץ',
+  'File contents': 'תוכן הקובץ',
+  'Structure check': 'בדיקת מבנה',
+  'Text direction': 'כיוון הטקסט',
+  Auto: 'אוטומטי',
+  'Each line follows its own language': 'כל שורה לפי השפה שלה',
+  'Every line is right-to-left': 'כל השורות מימין לשמאל',
+  'Every line is left-to-right': 'כל השורות משמאל לימין',
+  'Interface language': 'שפת הממשק',
+};
+
+let current = 'en';
+
+export function getLanguage() {
+  return current;
+}
+
+export function setLanguage(language) {
+  current = language === 'he' ? 'he' : 'en';
+}
+
+export function t(text, values = {}) {
+  const template = current === 'he' ? (Hebrew[text] ?? text) : text;
+  return template.replace(/\{(\w+)\}/g, (match, name) => String(values[name] ?? match));
+}
