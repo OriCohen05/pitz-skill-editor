@@ -18,9 +18,24 @@ import { Templates } from '../shared/templates.js';
 import { getLanguage, setLanguage, t } from '../shared/i18n.js';
 import { resolveTheme, Themes } from '../shared/themes.js';
 import { byId, confirmDialog, element, openDialog, promptDialog, showToast } from './dom.js';
+import { bindFind, closeFind, syncFind } from './find.js';
+import {
+  bindGit,
+  closeView,
+  getDiffTarget,
+  isViewOpen,
+  refreshGit,
+  renderDocumentActions,
+  renderFolderMark,
+  renderGit,
+  renderMark,
+  resetGit,
+  showSide,
+} from './git-view.js';
 import { renderPreview } from './preview.js';
 
 const PreviewDelay = 120;
+const FocusDelay = 300;
 const MaxResults = 500;
 const FormatActions = {
   heading: (text) => `## ${text || 'כותרת'}`,
@@ -37,6 +52,7 @@ const FormatActions = {
 const state = { library: null, skill: null, file: null, tab: 'edit', expanded: new Set() };
 const staticTexts = collectStaticTexts();
 let previewTimer;
+let focusTimer;
 let isBusy = false;
 
 class RequestError extends Error {}
@@ -71,6 +87,7 @@ function renderDirty() {
   const dirty = isDirty();
   byId('dirty').textContent = dirty ? t('Unsaved changes') : '';
   byId('save').disabled = !dirty;
+  renderDocumentActions();
   window.editor.setDirty(dirty);
 }
 
@@ -150,6 +167,7 @@ function renderTree(query) {
               },
             },
             element('bdi', { textContent: name }),
+            renderFolderMark(path) ?? '',
           ),
           ...(isExpanded ? [element('ul', {}, ...renderFolder(path))] : []),
         );
@@ -171,6 +189,7 @@ function renderTreeFile(path, label, current) {
         onclick: action(() => openPath(path)),
       },
       element('bdi', { textContent: label }),
+      renderMark(path) ?? '',
     ),
   );
 }
@@ -257,6 +276,7 @@ function renderTab() {
   revealOpenFile();
   renderLibrary();
   renderDirty();
+  syncFind();
 }
 
 function toFieldText(value) {
@@ -380,6 +400,7 @@ function renderFiles() {
 async function refreshLibrary() {
   state.library = await request('listSkills');
   renderLibrary();
+  void refreshGit();
 }
 
 async function refreshFiles() {
@@ -448,6 +469,7 @@ async function settleChanges() {
 }
 
 async function selectSkill(id) {
+  closeView();
   if (id === state.skill?.id) {
     state.tab = 'edit';
     renderTab();
@@ -482,6 +504,7 @@ async function selectFile(path) {
 }
 
 async function openPath(path) {
+  closeView();
   const [skill] = state.library.skills
     .filter(({ id }) => id === '.' || path.startsWith(`${id}/`))
     .sort((a, b) => b.id.length - a.id.length);
@@ -544,7 +567,13 @@ function bindReferences(editor, getBase) {
 }
 
 function showLibrary(library) {
-  if (library?.root !== state.library?.root) state.expanded.clear();
+  if (library?.root !== state.library?.root) {
+    state.expanded.clear();
+    resetGit();
+    showSide('files');
+  }
+  closeView();
+  closeFind();
   state.library = library;
   state.skill = null;
   state.file = null;
@@ -552,6 +581,7 @@ function showLibrary(library) {
   renderLibrary();
   renderWorkspace();
   renderDirty();
+  if (library) void refreshGit();
 }
 
 async function openLibrary() {
@@ -561,7 +591,10 @@ async function openLibrary() {
 }
 
 async function reload() {
-  if (!(await settleChanges())) return;
+  if (await settleChanges()) await reloadOpen();
+}
+
+async function reloadOpen() {
   await refreshLibrary();
   const { skill, file } = state;
   if (!skill && file && state.library.entries.some(({ path }) => path === file.path)) {
@@ -570,6 +603,39 @@ async function reload() {
   } else if (skill && state.library.skills.some((item) => item.id === skill.id))
     await loadSkill(skill.id);
   else showLibrary(state.library);
+}
+
+async function reloadPath(path) {
+  const { skill, file } = state;
+  const open = [
+    skill && joinPath(skill.id, skill.fileName),
+    file && joinPath(getOwner(), file.path),
+  ];
+  if (open.includes(path)) await reloadOpen();
+  else await refreshLibrary();
+}
+
+async function refreshInBackground() {
+  if (isBusy || !state.library || byId('dialog').open) return;
+  const before = state.library;
+  const { ok, value } = await window.editor.listSkills();
+  if (!ok || isBusy || state.library !== before) return;
+  if (JSON.stringify(value) !== JSON.stringify(before)) {
+    state.library = value;
+    renderLibrary();
+  }
+  await refreshGit();
+}
+
+function getFindTarget() {
+  if (isViewOpen()) return getDiffTarget();
+  if (byId('workspace').hidden) return null;
+  const id =
+    !state.skill || state.tab === 'files'
+      ? 'file-text'
+      : { edit: 'body', source: 'source' }[state.tab];
+  if (id === 'file-text' && state.file?.kind !== 'text') return null;
+  return { element: byId(id) };
 }
 
 function getParents() {
@@ -815,9 +881,11 @@ function showLanguage() {
   }
   renderLibrary();
   renderWorkspace();
+  renderGit();
 }
 
 async function chooseLanguage(language) {
+  closeView();
   setLanguage(language);
   showLanguage();
   await request('setLanguage', language);
@@ -837,6 +905,7 @@ async function setDirection(direction) {
   document.documentElement.dataset.direction = direction;
   showDirection();
   showPreviews();
+  syncFind();
   await request('setDirection', direction);
 }
 
@@ -920,6 +989,8 @@ async function showInfo() {
     [t('Libraries'), 'marked, DOMPurify, yaml, fflate'],
     [t('Privacy'), t('Works fully offline. Nothing leaves this computer.')],
     [t('Save'), 'Ctrl+S'],
+    [t('Find'), 'Ctrl+F, F3'],
+    [t('Scroll without moving the cursor'), 'Ctrl+↑ / Ctrl+↓'],
     [t('Open a referenced file'), t('Ctrl+click its name in the text')],
   ];
   await openDialog({
@@ -946,6 +1017,17 @@ function applyFormat(editor, name) {
 }
 
 function bindEvents() {
+  bindGit({
+    action,
+    request,
+    settleChanges,
+    refreshLibrary,
+    renderLibrary,
+    reloadPath,
+    openPath,
+    getOpenPath,
+    isDirty,
+  });
   const save = action(async () => {
     if (isDirty() && (await saveAll())) showToast(t('Saved'));
   });
@@ -985,9 +1067,9 @@ function bindEvents() {
   byId('language').onclick = ({ target }) => {
     if (target.dataset.language) action(() => chooseLanguage(target.dataset.language))();
   };
-  byId('direction').onclick = ({ target }) => {
-    if (target.dataset.direction) action(() => setDirection(target.dataset.direction))();
-  };
+  for (const button of document.querySelectorAll('[data-direction]:is(button)')) {
+    button.onclick = action(() => setDirection(button.dataset.direction));
+  }
   for (const [bar, editor] of [
     ['format-bar', 'body'],
     ['file-format-bar', 'file-text'],
@@ -1018,6 +1100,11 @@ function bindEvents() {
       if (!byId('dialog').open) save();
     }
   });
+  bindFind(getFindTarget);
+  window.addEventListener('focus', () => {
+    clearTimeout(focusTimer);
+    focusTimer = setTimeout(refreshInBackground, FocusDelay);
+  });
   for (const type of ['dragover', 'drop']) {
     document.addEventListener(type, (event) => {
       if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
@@ -1037,6 +1124,12 @@ showLanguage();
 showDirection();
 showLibrary(null);
 action(async () => {
-  const library = await request('restoreLibrary');
-  if (library) showLibrary(library);
+  const buttons = [byId('open-library'), byId('welcome-action')];
+  for (const button of buttons) button.disabled = true;
+  try {
+    const library = await request('restoreLibrary');
+    if (library) showLibrary(library);
+  } finally {
+    for (const button of buttons) button.disabled = false;
+  }
 })();

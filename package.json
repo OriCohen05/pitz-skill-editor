@@ -1,6 +1,6 @@
 {
   "name": "pitzuach-skill-editor",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "Offline SKILL.md editor",
   "author": "Ori Cohen",
@@ -8,8 +8,8 @@
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/unit.test.mjs",
-    "test:e2e": "node --test test/e2e.test.mjs",
+    "test": "node --test test/unit.test.mjs test/git.test.mjs",
+    "test:e2e": "node --test test/e2e.test.mjs test/git-e2e.test.mjs",
     "dist": "electron-builder --config electron-builder.json --win portable --x64 --publish never",
     "format": "bunx oxfmt@0.59.0 src test package.json electron-builder.json",
     "lint": "bunx oxlint@1.74.0 src test"

@@ -70,7 +70,7 @@ function toPosix(path) {
   return path.split(sep).join('/');
 }
 
-function isInside(parent, child) {
+export function isInside(parent, child) {
   const path = relative(parent, child);
   return path === '' || (path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path));
 }

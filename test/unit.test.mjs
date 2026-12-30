@@ -99,8 +99,9 @@ function contrast(first, second) {
 }
 
 test('every interface text has a Hebrew translation', async () => {
-  const paths = ['main/main.js', 'main/library.js', 'shared/skill-format.js'];
+  const paths = ['main/main.js', 'main/library.js', 'main/git.js', 'shared/skill-format.js'];
   paths.push('renderer/app.js', 'renderer/dom.js', 'renderer/preview.js');
+  paths.push('renderer/find.js', 'renderer/git-view.js');
   const keys = Themes.map((theme) => theme.label);
   for (const path of paths) {
     const code = await readFile(new URL(`../src/${path}`, import.meta.url), 'utf8');
@@ -109,7 +110,14 @@ test('every interface text has a Hebrew translation', async () => {
   const main = await readFile(new URL('../src/main/main.js', import.meta.url), 'utf8');
   const errors = main.match(/const SystemErrors = \{([\s\S]*?)\};/)[1];
   keys.push(...[...errors.matchAll(/'([^']+)'/g)].map((match) => match[1]));
-  assert.ok(keys.length > 100);
+  const page = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8');
+  for (const [, , text] of page.matchAll(/\b(title|placeholder|aria-label)="([^"]+)"/g)) {
+    if (!/^(?:SKILL\.md|Ctrl\+S)$/.test(text)) keys.push(text);
+  }
+  for (const [, text] of page.matchAll(/<(?:button|span|h2|label|p)\b[^>]*>([A-Z][^<]+)<\//g)) {
+    if (!/^(?:English|RTL|LTR)$/.test(text)) keys.push(text.trim());
+  }
+  assert.ok(keys.length > 200);
   assert.deepEqual(
     keys.filter((key) => !Hebrew[key]),
     [],

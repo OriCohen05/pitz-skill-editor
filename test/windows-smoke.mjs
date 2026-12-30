@@ -75,6 +75,50 @@ await dialog.getByRole('button', { name: 'Continue without saving', exact: true 
 await page.locator('#file-title', { hasText: 'shared/style.md' }).waitFor();
 await page.locator('.skill-item').click();
 
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+git('init', '-q');
+git('config', 'user.name', 'smoke');
+git('config', 'user.email', 'smoke@example.com');
+await page.locator('#refresh').click();
+await page.locator('#branch').waitFor();
+await page.locator('#side-changes').click();
+await page.locator('#stage-all').click();
+await page.locator('#staged').waitFor();
+await page.locator('#commit-message').fill('גרסה ראשונה');
+await page.locator('#commit').click();
+await toast('Committed');
+await page.locator('#no-changes').waitFor();
+await writeFile(join(root, 'shared', 'style.md'), '# חדש\r\n\r\nשורה with skill\r\n');
+await page.locator('#refresh').click();
+await page.locator('.change-name', { hasText: 'style.md' }).click();
+await page.locator('.diff-text.added', { hasText: 'with skill' }).waitFor();
+assert.equal(await page.locator('.diff-text.removed').count(), 0);
+await page.screenshot({ path: 'release/windows-diff.png' });
+await page.locator('.icon-button[aria-label^="Discard"]').click();
+await dialog.getByRole('button', { name: 'Discard', exact: true }).click();
+await toast('Changes discarded');
+await page.locator('#no-changes').waitFor();
+assert.equal(await readFile(join(root, 'shared', 'style.md'), 'utf8'), '# חדש\r\n');
+assert.equal(git('log', '-1', '--format=%s').trim(), 'גרסה ראשונה');
+
+await page.locator('#side-files').click();
+await page.locator('.skill-item').click();
+const body = page.locator('#body');
+await body.fill(`${'שורה\n'.repeat(80)}מטרה`);
+await body.focus();
+await page.keyboard.press('Control+Home');
+await page.keyboard.press('Control+ArrowDown');
+const [top, cursor] = await body.evaluate((node) => [node.scrollTop, node.selectionStart]);
+assert.ok(top > 15 && top < 30);
+assert.equal(cursor, 0);
+await page.keyboard.press('Control+f');
+await page.locator('#find-text').fill('מטרה');
+await page.locator('#find-count', { hasText: '1 of 1' }).waitFor();
+assert.ok(await body.evaluate((node) => node.scrollTop > 500));
+await page.keyboard.press('Escape');
+await page.keyboard.press('Control+s');
+await page.locator('#save:disabled').waitFor();
+
 const connections = execFileSync(
   'powershell',
   [

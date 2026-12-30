@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
+import { Git } from './git.js';
 import { Library, LibraryError } from './library.js';
 import { getLanguage, setLanguage, t } from '../shared/i18n.js';
 import { resolveDirection, resolveTheme } from '../shared/themes.js';
@@ -22,6 +23,7 @@ const settingsPath = () => join(app.getPath('userData'), 'settings.json');
 
 let mainWindow = null;
 let library = null;
+let git = null;
 let settings = {};
 let isDirty = false;
 let canClose = false;
@@ -69,6 +71,7 @@ async function trash(path) {
 
 async function openLibrary(root) {
   library = await new Library(root, { trash }).open();
+  git = new Git(library, { trash });
   const listing = await library.list();
   await saveSettings({ lastRoot: root });
   updateTitle();
@@ -91,6 +94,11 @@ function getThemeIcon({ logo }) {
 function requireLibrary() {
   if (!library) throw new LibraryError('NO_LIBRARY', t('Open a folder first'));
   return library;
+}
+
+function requireGit() {
+  requireLibrary();
+  return git;
 }
 
 function handle(channel, handler) {
@@ -162,6 +170,16 @@ function registerHandlers() {
     });
     return canceled ? 0 : target.importFiles(id, folder, filePaths);
   });
+  handle('git:status', () => requireGit().status());
+  handle('git:diff', (path, isStaged) => requireGit().diff(path, isStaged));
+  handle('git:history', (path) => requireGit().history(path));
+  handle('git:show', (id, path, from) => requireGit().show(id, path, from));
+  handle('git:stage', (paths) => requireGit().stage(paths));
+  handle('git:unstage', (paths) => requireGit().unstage(paths));
+  handle('git:discard', (path) => requireGit().discard(path));
+  handle('git:identity', () => requireGit().identity());
+  handle('git:set-identity', (identity) => requireGit().setIdentity(identity));
+  handle('git:commit', (message) => requireGit().commit(message));
   handle('app:info', () => ({
     version: app.getVersion(),
     electron: process.versions.electron,

@@ -28,8 +28,16 @@
       </div>
     </header>
 
-    <main class="layout">
+    <main id="layout" class="layout">
       <nav class="library" aria-label="Skills and files">
+        <div class="side-bar">
+          <div class="direction" role="group" aria-label="Sidebar">
+            <button id="side-files" type="button" aria-pressed="true">Files</button>
+            <button id="side-changes" type="button" aria-pressed="false"></button>
+          </div>
+          <bdi id="branch" class="branch" dir="ltr" title="Current branch" hidden></bdi>
+        </div>
+        <div id="files-side" class="side">
         <div class="library-tools">
           <input id="search" type="search" placeholder="Search skills and files" aria-label="Search skills" />
           <button id="new-skill" class="button primary" type="button">New skill</button>
@@ -45,6 +53,33 @@
             <ul id="tree" class="tree" dir="ltr"></ul>
           </section>
         </div>
+        </div>
+        <div id="changes" class="side changes" hidden>
+          <p id="changes-message" class="muted"></p>
+          <div id="changes-body" class="side" hidden>
+            <div class="commit-box">
+              <textarea id="commit-message" class="prose" rows="3" placeholder="Commit message" aria-label="Commit message"></textarea>
+              <button id="commit" class="button primary" type="button">Commit</button>
+            </div>
+            <div class="change-lists">
+              <p id="no-changes" class="muted">No changes since the last commit.</p>
+              <section id="staged">
+                <div class="change-head">
+                  <h2 id="staged-count"></h2>
+                  <button id="unstage-all" class="button small" type="button">Unstage all</button>
+                </div>
+                <ul id="staged-list"></ul>
+              </section>
+              <section id="unstaged">
+                <div class="change-head">
+                  <h2 id="unstaged-count"></h2>
+                  <button id="stage-all" class="button small" type="button">Stage all</button>
+                </div>
+                <ul id="unstaged-list"></ul>
+              </section>
+            </div>
+          </div>
+        </div>
         <p class="credit">Created by Ori Cohen · Built on Electron</p>
       </nav>
 
@@ -55,11 +90,45 @@
         <button id="welcome-action" class="button primary" type="button">Open folder</button>
       </section>
 
+      <section id="diff-view" class="workspace" aria-label="Changes" hidden>
+        <div class="skill-header">
+          <h2><bdi id="diff-title" dir="ltr"></bdi></h2>
+          <span id="diff-note" class="muted"></span>
+          <div class="actions">
+            <button id="diff-history" class="button" type="button">History</button>
+            <button id="diff-edit" class="button" type="button">Edit</button>
+            <button id="diff-close" class="button" type="button">Close</button>
+          </div>
+        </div>
+        <div class="view-bar">
+          <span></span>
+          <div class="direction" role="group" aria-label="Text direction">
+            <span>Text direction</span>
+            <button type="button" data-direction="auto" title="Each line follows its own language">Auto</button>
+            <button type="button" data-direction="rtl" title="Every line is right-to-left">RTL</button>
+            <button type="button" data-direction="ltr" title="Every line is left-to-right">LTR</button>
+          </div>
+        </div>
+        <div class="diff-area">
+          <ul id="history" class="history" aria-label="History" hidden></ul>
+          <div class="pane">
+            <p id="diff-message" class="empty" hidden></p>
+            <div id="diff-heads" class="diff-heads" dir="ltr">
+              <span>Before</span>
+              <span>After</span>
+            </div>
+            <div id="diff-body" class="diff" dir="ltr" tabindex="0" role="region" aria-label="Changes"></div>
+          </div>
+        </div>
+      </section>
+
       <section id="workspace" class="workspace" hidden>
         <div class="skill-header">
           <h2><bdi id="skill-title" dir="ltr"></bdi></h2>
           <span id="dirty" class="dirty" aria-live="polite"></span>
           <div class="actions">
+            <button id="open-diff" class="button" type="button">Diff</button>
+            <button id="open-history" class="button" type="button">History</button>
             <button id="duplicate" class="button" type="button">Duplicate</button>
             <button id="export" class="button" type="button">Export zip</button>
             <button id="remove" class="button danger" type="button">Delete</button>
@@ -73,7 +142,7 @@
           <button id="tab-files" role="tab" type="button" data-tab="files" aria-controls="panel-files">Files</button>
           </div>
           <span class="hint">Ctrl+click a file name to open it</span>
-          <div id="direction" class="direction" role="group" aria-label="Text direction">
+          <div class="direction" role="group" aria-label="Text direction">
             <span>Text direction</span>
             <button type="button" data-direction="auto" title="Each line follows its own language">Auto</button>
             <button type="button" data-direction="rtl" title="Every line is right-to-left">RTL</button>
@@ -163,6 +232,13 @@
     </main>
 
     <div id="toast" class="toast" role="status"></div>
+    <div id="find" class="find" role="search" hidden>
+      <input id="find-text" type="text" dir="auto" autocomplete="off" placeholder="Find" aria-label="Find" />
+      <span id="find-count" class="muted" aria-live="polite"></span>
+      <button id="find-previous" class="icon-button" type="button" title="Previous match (Shift+Enter)" aria-label="Previous match (Shift+Enter)">↑</button>
+      <button id="find-next" class="icon-button" type="button" title="Next match (Enter)" aria-label="Next match (Enter)">↓</button>
+      <button id="find-close" class="icon-button" type="button" title="Close (Esc)" aria-label="Close (Esc)">✕</button>
+    </div>
     <dialog id="dialog"></dialog>
   </body>
 </html>

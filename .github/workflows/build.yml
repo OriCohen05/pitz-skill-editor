@@ -50,5 +50,5 @@ jobs:
         if: always()
         with:
           name: windows-screenshot
-          path: release/windows.png
+          path: release/windows*.png
           if-no-files-found: ignore

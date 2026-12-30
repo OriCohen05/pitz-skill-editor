@@ -164,7 +164,7 @@ test('handles mixed Hebrew and English text', async () => {
     'Created by Ori Cohen · Built on Electron',
   );
   await click('Info');
-  assert.match(await page.locator('.info').textContent(), /Ori Cohen.*1\.2\.0.*Electron 45/);
+  assert.match(await page.locator('.info').textContent(), /Ori Cohen.*1\.3\.0.*Electron 45/);
   await shot('10-info');
   await dialogClick('Close');
 });
