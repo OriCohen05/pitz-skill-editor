@@ -108,15 +108,11 @@ await body.fill(`${'שורה\n'.repeat(80)}מטרה`);
 await body.focus();
 await page.keyboard.press('Control+Home');
 const readScroll = () => body.evaluate((node) => [node.scrollTop, node.selectionStart]);
-const positions = [await readScroll()];
-for (let attempt = 0; attempt < 50 && positions.at(-1)[0] > 0; attempt += 1) {
-  await delay(20);
-  positions.push(await readScroll());
-}
+const [before] = await readScroll();
 await page.keyboard.press('Control+ArrowDown');
 const [top, cursor] = await readScroll();
-console.log('scroll:', JSON.stringify(positions), top, cursor);
-assert.ok(top > 15 && top < 30);
+console.log('scroll:', before, top, cursor);
+assert.ok(top - before > 15 && top - before < 30);
 assert.equal(cursor, 0);
 await page.keyboard.press('Control+f');
 await page.locator('#find-text').fill('מטרה');
