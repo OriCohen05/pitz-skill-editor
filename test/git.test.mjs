@@ -173,6 +173,20 @@ describe('git', () => {
     await assert.rejects(git.discard('a.md'), { code: 'NO_CHANGE' });
   });
 
+  test('leaves no change behind when Git converts line endings', async () => {
+    run('config', 'core.autocrlf', 'true');
+    await put('a.md', 'one\ntwo\n');
+    commitAll('base');
+    await put('a.md', 'mine\n');
+    await git.discard('a.md');
+    assert.equal(await readFile(join(root, 'a.md'), 'utf8'), 'one\r\ntwo\r\n');
+    assert.deepEqual((await git.status()).changes, []);
+    await put('a.md', 'mine\n');
+    await put('.git/index.lock', '');
+    await git.discard('a.md');
+    assert.equal(await readFile(join(root, 'a.md'), 'utf8'), 'one\r\ntwo\r\n');
+  });
+
   test('keeps a file when it cannot go to the Recycle Bin', async () => {
     await put('a.md', 'one\n');
     commitAll('base');

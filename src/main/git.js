@@ -404,10 +404,13 @@ export class Git {
       }
       const restored = isIntended ? from : path;
       if (!restored) return;
-      await this.run(['checkout-index', '--force', '--stdin', '-z'], {
-        input: `${restored}\0`,
-        isWrite: true,
-      });
+      const options = { input: `${restored}\0`, isWrite: true };
+      const restore = ['checkout-index', '--force', '--stdin', '-z'];
+      try {
+        await this.run([...restore, '--index'], options);
+      } catch {
+        await this.run(restore, options);
+      }
     });
   }
 
