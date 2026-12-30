@@ -107,8 +107,15 @@ const body = page.locator('#body');
 await body.fill(`${'שורה\n'.repeat(80)}מטרה`);
 await body.focus();
 await page.keyboard.press('Control+Home');
+const readScroll = () => body.evaluate((node) => [node.scrollTop, node.selectionStart]);
+const positions = [await readScroll()];
+for (let attempt = 0; attempt < 50 && positions.at(-1)[0] > 0; attempt += 1) {
+  await delay(20);
+  positions.push(await readScroll());
+}
 await page.keyboard.press('Control+ArrowDown');
-const [top, cursor] = await body.evaluate((node) => [node.scrollTop, node.selectionStart]);
+const [top, cursor] = await readScroll();
+console.log('scroll:', JSON.stringify(positions), top, cursor);
 assert.ok(top > 15 && top < 30);
 assert.equal(cursor, 0);
 await page.keyboard.press('Control+f');
